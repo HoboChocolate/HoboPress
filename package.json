@@ -1,0 +1,70 @@
+{
+  "name": "hobopress",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n web,app \"vite\" \"wait-on tcp:5173 && cross-env HOBOPRESS_DEV=1 electron .\"",
+    "web": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/great-vibes": "^5.3.1",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/mountains-of-christmas": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.97.0",
+    "vite": "^8.4.3",
+    "wait-on": "^9.5.1"
+  },
+  "description": "Make holiday cards (and soon family newsletters) at home and print them yourself.",
+  "main": "electron/main.cjs",
+  "license": "MIT",
+  "author": "HoboChocolate",
+  "homepage": "./",
+  "build": {
+    "appId": "com.hobochocolate.hobopress",
+    "productName": "HoboPress",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png"
+    }
+  }
+}
