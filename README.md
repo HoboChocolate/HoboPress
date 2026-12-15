@@ -62,6 +62,23 @@ Build an installer (AppImage and .deb on Linux, .exe on Windows, .dmg on Mac):
 npm run dist     # output goes to release/
 ```
 
+## One-click launcher (Linux)
+
+Tired of the terminal? Run this once from the HoboPress folder:
+
+```bash
+bash launcher/install.sh
+```
+
+It puts a **HoboPress** icon on your desktop and in the menu (under Office).
+Each time you double-click it, it gets the newest version from GitHub (the
+`main` branch), installs anything new, rebuilds if needed and opens the app.
+A small window shows what it is doing. If something goes wrong, it says so and
+keeps the details in `~/.cache/hobopress-launcher.log`.
+
+It uses Node.js 22 from nvm when you have it. If you have changed code in the
+folder yourself, it skips the update and opens what you have.
+
 ## Keyboard shortcuts
 
 | Keys | Action |
