@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { StickerSvg } from '../stickers.jsx'
 
 const svgUri = (svg) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
@@ -110,6 +111,9 @@ function ElementBody({ el, mode, editing, onTextInput }) {
         outline: 'none',
         cursor: editing ? 'text' : 'inherit',
       }
+      if (el.columns > 1) {
+        Object.assign(style, { columnCount: el.columns, columnGap: Math.round(el.fontSize * 1.6), columnFill: 'balance', overflow: 'hidden' })
+      }
       if (editing) {
         return (
           <div
@@ -139,6 +143,7 @@ function ElementBody({ el, mode, editing, onTextInput }) {
           />
         )
       }
+      if (mode === 'edit') return <TextBody style={style} text={el.text} />
       return <div style={style}>{el.text}</div>
     }
     case 'sticker':
@@ -162,16 +167,36 @@ function ElementBody({ el, mode, editing, onTextInput }) {
   }
 }
 
+// Text on the editing canvas: shows a warning tab when the words don't fit.
+function TextBody({ style, text }) {
+  const ref = useRef(null)
+  const [over, setOver] = useState(false)
+  useLayoutEffect(() => {
+    const n = ref.current
+    if (!n) return
+    const check = () => setOver(n.scrollHeight > n.clientHeight + 2 || n.scrollWidth > n.clientWidth + 2)
+    check()
+    document.fonts?.ready.then(check)
+  })
+  return (
+    <>
+      <div ref={ref} className="text-body" style={style}>{text}</div>
+      {over && <div className="overflow-flag" title="There are more words than fit in this box. Make the box bigger or the text smaller.">More text ▾</div>}
+    </>
+  )
+}
+
 /**
  * Renders one page at real size (96 px per inch).
  * mode: 'edit' | 'thumb' | 'print'
  */
-export default function PageView({ page, size, mode = 'thumb', editingId, onElementPointerDown, onElementDoubleClick, onTextInput, children }) {
+export default function PageView({ page, size, mode = 'thumb', margin, editingId, onElementPointerDown, onElementDoubleClick, onTextInput, children }) {
   return (
     <div
       className={`page page-${mode}`}
       style={{ width: size.w, height: size.h, position: 'relative', overflow: 'hidden', ...backgroundStyle(page.background) }}
     >
+      {mode === 'edit' && margin > 0 && <div className="margin-guide" style={{ inset: margin }} />}
       {page.elements.map((el) => (
         <div
           key={el.id}

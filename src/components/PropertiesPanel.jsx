@@ -46,14 +46,33 @@ function Slider({ label, value, min, max, step = 1, onChange, onCheckpoint, suff
   )
 }
 
-export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEditText }) {
+const ROLES = [
+  ['', 'Ordinary text'],
+  ['masthead', 'Newsletter name'],
+  ['headline', 'Headline'],
+  ['article', 'Story'],
+  ['caption', 'Photo caption'],
+]
+
+export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEditText, onFitText, ai, pageTools }) {
   if (!selected) {
     const bg = page.background
     const setBg = (patch, record = true) => onChangePage({ background: { ...bg, ...patch } }, record)
     return (
       <aside className="right-panel">
         <h3>{page.name}</h3>
-        <p className="hint">Click something on the card to change it. These settings are for the page background.</p>
+        <p className="hint">Click something on the page to change it. These settings are for the page background.</p>
+        {pageTools && (
+          <div className="field">
+            <label>This page ({pageTools.index + 1} of {pageTools.count})</label>
+            <div className="btn-group">
+              <button className="btn small" onClick={() => pageTools.move(-1)} disabled={pageTools.index === 0} title="Move this page earlier">← Earlier</button>
+              <button className="btn small" onClick={() => pageTools.move(1)} disabled={pageTools.index === pageTools.count - 1} title="Move this page later">Later →</button>
+              <button className="btn small" onClick={pageTools.duplicate} title="Make a copy of this page">⧉ Copy</button>
+              <button className="btn small danger" onClick={pageTools.remove} disabled={pageTools.count <= 1} title="Delete this page">🗑</button>
+            </div>
+          </div>
+        )}
         <ColorField label="Background color" value={bg.color} onChange={(c, r) => setBg({ color: c }, r)} onCheckpoint={onCheckpoint} />
         <div className="field">
           <label>Pattern</label>
@@ -117,6 +136,42 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
           </div>
           <ColorField label="Color" value={el.color} onChange={(c, r) => set({ color: c }, r)} onCheckpoint={onCheckpoint} />
           <Slider label="Line spacing" value={el.lineHeight} min={0.8} max={2.4} step={0.05} onChange={(v, r) => set({ lineHeight: v }, r)} onCheckpoint={onCheckpoint} />
+          <div className="field">
+            <label>Columns</label>
+            <div className="btn-group">
+              {[1, 2, 3].map((n) => (
+                <button key={n} className={`btn small ${(el.columns || 1) === n ? 'on' : ''}`} onClick={() => set({ columns: n })}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="btn block" onClick={onFitText} title="Make the box just tall enough for its words">↕ Fit box to the words</button>
+          <div className="field">
+            <label>This text is a</label>
+            <select value={el.role || ''} onChange={(e) => set({ role: e.target.value, ...(e.target.value === 'article' && el.notes === undefined ? { notes: '' } : {}) })}>
+              {ROLES.map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </div>
+          {el.role === 'article' && (
+            <div className="ai-box">
+              <label htmlFor={`notes-${el.id}`}>Notes for this story</label>
+              <textarea
+                id={`notes-${el.id}`}
+                rows={4}
+                placeholder="Jot down a few words: who, what, where, anything funny. For example: Emma's soccer season, won the final 3-2, pizza party after."
+                value={el.notes || ''}
+                onFocus={onCheckpoint}
+                onChange={(e) => set({ notes: e.target.value }, false)}
+              />
+              <button className="btn block" disabled={!ai?.available || ai?.busy} onClick={ai?.write} title={ai?.available ? 'Have Claude write this story from your notes' : 'Coming in a future version'}>
+                {ai?.busy ? 'Writing…' : '✨ Write it for me'}
+              </button>
+              {!ai?.available && <p className="hint">Coming soon: HoboPress will turn your notes into a story. For now, your notes are saved with the newsletter.</p>}
+            </div>
+          )}
         </>
       )}
 
@@ -156,6 +211,11 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
         <>
           <ColorField label="Fill" value={el.fill} onChange={(c, r) => set({ fill: c }, r)} onCheckpoint={onCheckpoint} />
           <Slider label="See-through" value={Math.round((1 - (el.opacity ?? 1)) * 100)} min={0} max={90} onChange={(v, r) => set({ opacity: 1 - v / 100 }, r)} onCheckpoint={onCheckpoint} suffix="%" />
+          {el.shape !== 'ellipse' && (
+            <Slider label="Round corners" value={el.radius || 0} min={0} max={60} onChange={(v, r) => set({ radius: v }, r)} onCheckpoint={onCheckpoint} suffix="px" />
+          )}
+          <Slider label="Border" value={el.strokeWidth || 0} min={0} max={20} onChange={(v, r) => set({ strokeWidth: v }, r)} onCheckpoint={onCheckpoint} suffix="px" />
+          {el.strokeWidth > 0 && <ColorField label="Border color" value={el.strokeColor || '#ffffff'} onChange={(c, r) => set({ strokeColor: c }, r)} onCheckpoint={onCheckpoint} />}
         </>
       )}
 

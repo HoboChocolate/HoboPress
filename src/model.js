@@ -34,24 +34,43 @@ export const FORMATS = {
     pageNames: ['Front cover', 'Inside left', 'Inside right', 'Back'],
     paperOptions: ['letterFold'],
   },
+  letter: {
+    id: 'letter',
+    kind: 'newsletter',
+    label: 'Newsletter, letter size 8.5 x 11 in',
+    short: 'Letter newsletter',
+    page: { w: inch(8.5), h: inch(11) },
+    pageNames: ['Page 1'],
+    paperOptions: ['letterPage'],
+    // Newsletters can have any number of pages, and show a margin guide
+    // because most home printers can't print right to the edge.
+    multiPage: true,
+    maxPages: 12,
+    margin: inch(0.5),
+  },
 }
 
 export const PAPERS = {
   card5x7: { id: 'card5x7', label: '5 x 7 in card stock, one card per sheet' },
   letter2up: { id: 'letter2up', label: 'Letter paper, two cards per sheet with cut marks' },
   letterFold: { id: 'letterFold', label: 'Letter paper, landscape, fold in half' },
+  letterPage: { id: 'letterPage', label: 'Letter paper, one page per sheet' },
 }
 
 export function newPage(name, background = { color: '#ffffff', pattern: 'none', patternColor: '#ffffff' }) {
   return { id: uid('pg'), name, background, elements: [] }
 }
 
+export const kindOf = (project) => FORMATS[project.format]?.kind || 'card'
+// The word to use in messages: "card" or "newsletter".
+export const nounFor = (project) => kindOf(project)
+
 export function newProject(formatId = 'flat5x7', title = 'My Holiday Card') {
   const f = FORMATS[formatId]
   return {
     app: 'HoboPress',
     version: 1,
-    kind: 'card',
+    kind: f.kind || 'card',
     title,
     format: formatId,
     pages: f.pageNames.map((n) => newPage(n)),
@@ -65,6 +84,8 @@ export const FONTS = [
   { id: 'Playfair Display', label: 'Playfair Display' },
   { id: 'Cinzel', label: 'Cinzel (classic caps)' },
   { id: 'Lato', label: 'Lato (clean)' },
+  { id: 'Merriweather', label: 'Merriweather (easy reading)' },
+  { id: 'Oswald', label: 'Oswald (headline)' },
 ]
 
 export function textEl(props) {
@@ -81,6 +102,11 @@ export function textEl(props) {
     italic: false,
     lineHeight: 1.2,
     shadow: false,
+    columns: 1,
+    // role: '' | 'masthead' | 'headline' | 'article' | 'caption'.
+    // Articles also carry `notes` (Randy's short brief) and an `articleId`
+    // shared with their headline, ready for AI-written articles later.
+    role: '',
     ...props,
   }
 }
@@ -129,18 +155,35 @@ export function shapeEl(props) {
 }
 
 // Fresh ids for every page and element, so a template can be reused.
-export function cloneWithNewIds(project) {
-  const copy = structuredClone(project)
-  copy.pages.forEach((p) => {
-    p.id = uid('pg')
-    p.elements.forEach((e) => (e.id = uid()))
+// A copy of a page with fresh ids. Headlines and stories that belonged
+// together stay linked to each other (with a new shared articleId).
+export function clonePage(page) {
+  const copy = structuredClone(page)
+  const articles = new Map()
+  copy.id = uid('pg')
+  copy.elements.forEach((e) => {
+    e.id = uid()
+    if (e.articleId) {
+      if (!articles.has(e.articleId)) articles.set(e.articleId, uid('art'))
+      e.articleId = articles.get(e.articleId)
+    }
   })
   return copy
 }
 
+export function cloneWithNewIds(project) {
+  return { ...structuredClone(project), pages: project.pages.map(clonePage) }
+}
+
 export function validateProject(obj) {
   if (!obj || obj.app !== 'HoboPress' || !Array.isArray(obj.pages) || !FORMATS[obj.format]) {
-    throw new Error('This file is not a HoboPress card project.')
+    throw new Error('This file is not a HoboPress project.')
   }
   return obj
+}
+
+// Gives newsletter pages their running names (Page 1, Page 2, ...).
+export function renumberPages(project) {
+  if (!FORMATS[project.format]?.multiPage) return project
+  return { ...project, pages: project.pages.map((p, i) => (p.name === `Page ${i + 1}` ? p : { ...p, name: `Page ${i + 1}` })) }
 }

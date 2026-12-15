@@ -1,6 +1,6 @@
 # HoboPress
 
-Make holiday cards (and soon family newsletters) at home, then print them yourself.
+Make holiday cards and family newsletters at home, then print them yourself.
 
 HoboPress is a desktop app built with web technology (React + Electron), so the
 same app can later run on a website.
@@ -24,6 +24,21 @@ same app can later run on a website.
 - **Print preview**, print, and **Save as PDF**, with layouts for 5 x 7 card
   stock, two cards per letter sheet (with cut marks), or a folded letter sheet.
 - Save and open your cards as `.hobo` files. Your work is also autosaved.
+- **Family newsletter maker** (letter size, 8.5 x 11 in)
+  - 4 starters: Family Update (2 pages), Holiday Letter, Year in Pictures,
+    and a blank newsletter
+  - Add up to 12 pages, from 5 page layouts (big story with photo, two
+    stories, photo page, letter page, blank). Copy, delete and reorder pages.
+  - Headlines, stories, captions, pull quotes and sign-offs; story text can
+    flow in 1, 2 or 3 columns. A red "More text" tab warns when words don't
+    fit, and "Fit box to the words" resizes the box.
+  - Lines, boxes, banners and circles for sidebars and dividers.
+  - A dashed margin guide (0.5 in) and snapping to the margin and to other
+    items, so things line up.
+  - Each story has a "Notes for this story" box, saved with the newsletter,
+    ready for AI-written stories (see `src/ai/articles.js`).
+  - Print preview, print and Save as PDF, one page per letter sheet, with
+    odd/even page printing for printers without double-sided printing.
 
 ## Run it
 
@@ -58,6 +73,7 @@ npm run dist     # output goes to release/
 | Alt while dragging | Turn off snapping |
 | Ctrl+S | Save (Ctrl+Shift+S to save as) |
 | Ctrl+P | Print preview |
+| Page Up / Page Down | Previous / next page (newsletters) |
 
 ## Printing tips
 
@@ -69,7 +85,6 @@ npm run dist     # output goes to release/
 
 ## Coming next
 
-- Family newsletter editor with templates
 - AI-written articles from short notes (Claude API)
 - Website version
 

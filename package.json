@@ -17,7 +17,9 @@
     "@fontsource/dancing-script": "^5.3.1",
     "@fontsource/great-vibes": "^5.3.1",
     "@fontsource/lato": "^5.3.1",
+    "@fontsource/merriweather": "^5.3.1",
     "@fontsource/mountains-of-christmas": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
     "@fontsource/playfair-display": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -34,7 +36,7 @@
     "vite": "^8.4.3",
     "wait-on": "^9.5.1"
   },
-  "description": "Make holiday cards (and soon family newsletters) at home and print them yourself.",
+  "description": "Make holiday cards and family newsletters at home and print them yourself.",
   "main": "electron/main.cjs",
   "license": "MIT",
   "author": "HoboChocolate",

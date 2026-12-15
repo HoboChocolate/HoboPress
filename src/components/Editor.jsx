@@ -5,7 +5,9 @@ import LeftPanel from './LeftPanel.jsx'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import PrintPreview from './PrintPreview.jsx'
 import useHistory from '../useHistory.js'
-import { FORMATS, imageEl, stickerEl, textEl, uid } from '../model.js'
+import { FORMATS, clonePage, imageEl, nounFor, renumberPages, shapeEl, stickerEl, textEl, uid } from '../model.js'
+import { THEMES, layoutPage } from '../newsletterTemplates.js'
+import { aiWritingAvailable, draftArticle, wordsThatFit } from '../ai/articles.js'
 import { STICKERS } from '../stickers.jsx'
 import { autosave, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
 
@@ -49,17 +51,53 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
 
   const format = FORMATS[project.format]
   const size = format.page
-  const page = project.pages[Math.min(pageIdx, project.pages.length - 1)]
+  const noun = nounFor(project)
+  const multi = !!format.multiPage
+  const theme = THEMES[project.theme] || THEMES.classic
+  const curIdx = Math.min(pageIdx, project.pages.length - 1)
+  const page = project.pages[curIdx]
   const selected = page.elements.find((e) => e.id === selectedId) || null
 
   // ---------- project updates ----------
   const updatePage = useCallback(
     (fn, record = true) => {
-      set((p) => ({ ...p, pages: p.pages.map((pg, i) => (i === pageIdx ? fn(pg) : pg)) }), record)
+      set((p) => ({ ...p, pages: p.pages.map((pg, i) => (i === Math.min(pageIdx, p.pages.length - 1) ? fn(pg) : pg)) }), record)
       setDirty(true)
     },
     [set, pageIdx],
   )
+
+  // ---------- pages (newsletters) ----------
+  const changePages = (fn, nextIdx) => {
+    endEdit()
+    set((p) => renumberPages({ ...p, pages: fn(p.pages) }))
+    setDirty(true)
+    setSelectedId(null)
+    if (nextIdx !== undefined) setPageIdx(nextIdx)
+  }
+  const roomForPage = () => {
+    if (project.pages.length < (format.maxPages || 1)) return true
+    notify(`A newsletter can have up to ${format.maxPages} pages.`)
+    return false
+  }
+  const insertAfterCurrent = (pg) => changePages((ps) => [...ps.slice(0, curIdx + 1), pg, ...ps.slice(curIdx + 1)], curIdx + 1)
+  const runningTitle = () => project.pages[0].elements.find((e) => e.role === 'masthead')?.text || project.title
+  const addPage = (layoutId = 'blank') => roomForPage() && insertAfterCurrent(layoutPage(layoutId, theme, runningTitle()))
+  const duplicatePage = () => roomForPage() && insertAfterCurrent(clonePage(page))
+  const deletePage = () => {
+    if (project.pages.length <= 1) return
+    if (page.elements.length && !confirm(`Delete ${page.name} and everything on it? (You can undo this.)`)) return
+    changePages((ps) => ps.filter((_, i) => i !== curIdx), Math.max(0, curIdx - 1))
+  }
+  const movePage = (dir) => {
+    const to = curIdx + dir
+    if (to < 0 || to >= project.pages.length) return
+    changePages((ps) => {
+      const next = [...ps]
+      ;[next[curIdx], next[to]] = [next[to], next[curIdx]]
+      return next
+    }, to)
+  }
 
   const updateEl = useCallback(
     (id, patch, record = true) =>
@@ -129,7 +167,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     e.preventDefault()
     setSelectedId(el.id)
     if (editingId && editingId !== el.id) endEdit()
-    drag.current = { mode, handle, el: { ...el }, sx: e.clientX, sy: e.clientY, started: false }
+    drag.current = { mode, handle, el: { ...el }, sx: e.clientX, sy: e.clientY, started: false, lines: mode === 'move' ? snapLines(el) : null }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp, { once: true })
   }
@@ -150,14 +188,10 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       let y = el.y + dy
       const g = []
       if (!e.altKey) {
-        const cx = x + el.w / 2
-        const cy = y + el.h / 2
-        if (Math.abs(cx - size.w / 2) < SNAP) { x = size.w / 2 - el.w / 2; g.push({ v: size.w / 2 }) }
-        if (Math.abs(cy - size.h / 2) < SNAP) { y = size.h / 2 - el.h / 2; g.push({ hz: size.h / 2 }) }
-        if (Math.abs(x) < SNAP) { x = 0; g.push({ v: 0 }) }
-        if (Math.abs(y) < SNAP) { y = 0; g.push({ hz: 0 }) }
-        if (Math.abs(x + el.w - size.w) < SNAP) { x = size.w - el.w; g.push({ v: size.w }) }
-        if (Math.abs(y + el.h - size.h) < SNAP) { y = size.h - el.h; g.push({ hz: size.h }) }
+        const sx = snapAxis([x, x + el.w / 2, x + el.w], d.lines.xs)
+        if (sx) { x += sx.delta; g.push({ v: sx.line }) }
+        const sy = snapAxis([y, y + el.h / 2, y + el.h], d.lines.ys)
+        if (sy) { y += sy.delta; g.push({ hz: sy.line }) }
       }
       setGuides(g)
       updateEl(el.id, { x: Math.round(x), y: Math.round(y) }, false)
@@ -186,6 +220,23 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       else if (Math.abs(a) < 3) a = 0
       updateEl(el.id, { rotation: Math.round(a) }, false)
     }
+  }
+
+  // Lines a moving item snaps to: page edges and center, the margin guide,
+  // and the edges and centers of the other items on the page.
+  const snapLines = (el) => {
+    const xs = [0, size.w / 2, size.w]
+    const ys = [0, size.h / 2, size.h]
+    if (format.margin) {
+      xs.push(format.margin, size.w - format.margin)
+      ys.push(format.margin, size.h - format.margin)
+    }
+    page.elements.forEach((o) => {
+      if (o.id === el.id || o.rotation) return
+      xs.push(o.x, o.x + o.w / 2, o.x + o.w)
+      ys.push(o.y, o.y + o.h / 2, o.y + o.h)
+    })
+    return { xs, ys }
   }
 
   const onUp = () => {
@@ -286,6 +337,22 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     const hh = preset.h || Math.round(preset.fontSize * 1.6)
     addElement(textEl({ ...preset, w, h: hh, x: Math.round((size.w - w) / 2), y: Math.round((size.h - hh) / 2) }))
   }
+  // A headline with its story box underneath, linked for AI writing later.
+  const addArticle = () => {
+    const w = Math.min(size.w - 2 * (format.margin || 20), 340)
+    const x = Math.round((size.w - w) / 2)
+    const y = Math.round(size.h / 2 - 180)
+    const articleId = uid('art')
+    const head = textEl({ x, y, w, h: 48, text: 'Headline', fontFamily: theme.head, fontSize: 30, color: theme.accent, align: 'left', bold: true, lineHeight: 1.15, role: 'headline', articleId })
+    const body = textEl({ x, y: y + 54, w, h: 300, text: 'Double-click to write your story.', fontFamily: theme.body, fontSize: 14, color: theme.ink, align: 'left', lineHeight: 1.6, role: 'article', articleId, notes: '' })
+    updatePage((pg) => ({ ...pg, elements: [...pg.elements, head, body] }))
+    setSelectedId(body.id)
+  }
+  const addShape = (preset) => {
+    const w = Math.min(size.w - 2 * (format.margin || 0), preset.w)
+    const hh = preset.h
+    addElement(shapeEl({ ...preset, fill: preset.fill || theme.accent, w, h: hh, x: Math.round((size.w - w) / 2), y: Math.round((size.h - hh) / 2) }))
+  }
   const addSticker = (kind) => {
     const s = 90
     addElement(stickerEl({ kind, color: STICKERS[kind].color, x: Math.round(size.w / 2 - s / 2), y: Math.round(size.h / 2 - s / 2), w: s, h: s }))
@@ -295,6 +362,39 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     addElement(imageEl({ x: Math.round((size.w - s) / 2), y: Math.round((size.h - s) / 2), w: s, h: s, radius: round ? 50 : 0 }))
   }
 
+  // Grows or shrinks a text box so all its words just fit.
+  const fitTextBox = (el) => {
+    const node = document.querySelector(`[data-el-id="${el.id}"] .text-body`)
+    if (!node) return
+    const cols = el.columns || 1
+    const gap = cols > 1 ? Math.round(el.fontSize * 1.6) : 0
+    const probe = node.cloneNode(true)
+    Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', left: '-9999px', top: '0', height: 'auto', columnCount: 'auto', width: `${(el.w - gap * (cols - 1)) / cols}px` })
+    document.body.appendChild(probe)
+    const textH = probe.scrollHeight
+    probe.remove()
+    const lineH = el.fontSize * (el.lineHeight || 1.2)
+    const hh = cols > 1 ? Math.ceil(textH / cols + lineH) : Math.ceil(textH + 2)
+    updateEl(el.id, { h: Math.max(MIN, Math.min(size.h, hh)) })
+  }
+
+  const [drafting, setDrafting] = useState(false)
+  const writeArticle = async (el) => {
+    const headline = page.elements.find((e) => e.articleId && e.articleId === el.articleId && e.role === 'headline')
+    setDrafting(true)
+    try {
+      const res = await draftArticle({ notes: el.notes || '', headline: headline?.text || '', words: wordsThatFit(el) })
+      updatePage((pg) => ({
+        ...pg,
+        elements: pg.elements.map((e) => (e.id === el.id ? { ...e, text: res.text } : headline && res.headline && e.id === headline.id ? { ...e, text: res.headline } : e)),
+      }))
+    } catch (err) {
+      notify(err.message)
+    } finally {
+      setDrafting(false)
+    }
+  }
+
   // ---------- saving ----------
   const doSave = useCallback(
     async (saveAs = false) => {
@@ -302,16 +402,16 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
         const path = await saveProject(h.current(), saveAs ? null : filePath)
         if (path) setFilePath(path)
         setDirty(false)
-        notify(path ? `Saved to ${path}` : 'Card downloaded as a .hobo file')
+        notify(path ? `Saved to ${path}` : `${noun === 'card' ? 'Card' : 'Newsletter'} downloaded as a .hobo file`)
       } catch (err) {
         notify(`Could not save: ${err.message}`)
       }
     },
-    [filePath, h, notify],
+    [filePath, h, notify, noun],
   )
 
   const doOpen = async () => {
-    if (dirty && !confirm('Open another card? Unsaved changes to this one will be lost.')) return
+    if (dirty && !confirm(`Open another project? Unsaved changes to this ${noun} will be lost.`)) return
     try {
       const res = await openProject()
       if (!res) return
@@ -361,6 +461,10 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
         }
       } else if (e.key === 'Escape') {
         setSelectedId(null)
+      } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+        e.preventDefault()
+        setSelectedId(null)
+        setPageIdx((i) => Math.max(0, Math.min(project.pages.length - 1, i + (e.key === 'PageDown' ? 1 : -1))))
       } else if (e.key === 'Enter' && selected?.type === 'text') {
         e.preventDefault()
         setEditingId(selected.id)
@@ -374,7 +478,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showPrint, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl])
+  }, [showPrint, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
 
   useEffect(() => {
     const warn = (e) => {
@@ -388,7 +492,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   }, [dirty])
 
   const goHome = () => {
-    if (dirty && !confirm('Go back home? Your card is autosaved, but save it to a file to keep it for sure.')) return
+    if (dirty && !confirm(`Go back home? Your ${noun} is autosaved, but save it to a file to keep it for sure.`)) return
     onHome()
   }
 
@@ -402,13 +506,13 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
           className="title-input"
           value={project.title}
           onChange={(e) => { set((p) => ({ ...p, title: e.target.value }), false); setDirty(true) }}
-          aria-label="Card title"
+          aria-label="Title"
         />
-        <span className="format-badge">{format.short}</span>
+        <span className="format-badge">{format.short}{multi ? `, ${project.pages.length} page${project.pages.length > 1 ? 's' : ''}` : ''}</span>
         <div className="spacer" />
         <button className="btn ghost" onClick={h.undo} disabled={!h.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
         <button className="btn ghost" onClick={h.redo} disabled={!h.canRedo} title="Redo (Ctrl+Y)">↷ Redo</button>
-        <button className="btn ghost" onClick={doOpen} title="Open a saved card">Open</button>
+        <button className="btn ghost" onClick={doOpen} title="Open a saved project">Open</button>
         <button className="btn" onClick={() => doSave(false)} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
         <button className="btn primary" onClick={() => { endEdit(); setSelectedId(null); setShowPrint(true) }} title="Print preview (Ctrl+P)">
           🖨 Print preview
@@ -427,8 +531,14 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
           }}
           onUsePhoto={addPhotoToSelectionOrPage}
           onAddText={addText}
+          onAddArticle={addArticle}
+          onAddShape={addShape}
           onAddSticker={addSticker}
           onAddFrame={addEmptyFrame}
+          kind={noun}
+          theme={theme}
+          pageSize={size}
+          onAddPage={multi ? addPage : null}
         />
 
         <main className="canvas-area">
@@ -446,6 +556,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
                   page={page}
                   size={size}
                   mode="edit"
+                  margin={format.margin}
                   editingId={editingId}
                   onElementPointerDown={(e, el) => {
                     if (editingId === el.id) return
@@ -474,7 +585,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
                 </PageView>
               </Scaled>
             </div>
-            {dropHover && <div className="drop-hint">Drop photos onto a frame, or anywhere on the card</div>}
+            {dropHover && <div className="drop-hint">Drop photos onto a frame, or anywhere on the {noun}</div>}
           </div>
 
           <div className="canvas-footer">
@@ -482,7 +593,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
               {project.pages.map((pg, i) => (
                 <button
                   key={pg.id}
-                  className={`page-tab ${i === pageIdx ? 'active' : ''}`}
+                  className={`page-tab ${i === curIdx ? 'active' : ''}`}
                   onClick={() => { endEdit(); setPageIdx(i); setSelectedId(null) }}
                 >
                   <Scaled w={size.w} h={size.h} scale={56 / Math.max(size.w, size.h)}>
@@ -491,6 +602,11 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
                   <span>{pg.name}</span>
                 </button>
               ))}
+              {multi && (
+                <button className="page-tab add-page" onClick={() => addPage('blank')} title="Add a blank page after this one (more layouts in the Pages tab)">
+                  + Add page
+                </button>
+              )}
             </div>
             <div className="zoom-controls">
               <button className="btn ghost small" onClick={() => { setFit(false); setZoom((z) => Math.max(0.2, z - 0.1)) }}>−</button>
@@ -512,6 +628,9 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
           onArrange={arrange}
           onReplacePhoto={() => selected && replacePhoto(selected)}
           onEditText={() => selected && setEditingId(selected.id)}
+          onFitText={() => selected && fitTextBox(selected)}
+          ai={{ available: aiWritingAvailable(), busy: drafting, write: () => selected && writeArticle(selected) }}
+          pageTools={multi ? { count: project.pages.length, index: curIdx, duplicate: duplicatePage, remove: deletePage, move: movePage } : null}
         />
       </div>
 
@@ -558,6 +677,18 @@ function SelectionBox({ el, zoom, onHandle }) {
       />
     </div>
   )
+}
+
+// Finds the closest snap line to any of an item's edges or center.
+function snapAxis(edges, lines) {
+  let best = null
+  for (const edge of edges) {
+    for (const line of lines) {
+      const delta = line - edge
+      if (Math.abs(delta) < SNAP && (!best || Math.abs(delta) < Math.abs(best.delta))) best = { delta, line }
+    }
+  }
+  return best
 }
 
 function collectPhotos(project) {

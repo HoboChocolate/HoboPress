@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { STICKERS, StickerSvg } from '../stickers.jsx'
+import { PAGE_LAYOUTS, layoutPage } from '../newsletterTemplates.js'
+import PageView from './PageView.jsx'
+import Scaled from './Scaled.jsx'
 
 const TEXT_PRESETS = [
   { label: 'Big greeting', sample: 'Merry Christmas', preset: { text: 'Merry Christmas', fontFamily: 'Great Vibes', fontSize: 56, color: '#b3261e', h: 90 } },
@@ -10,16 +13,41 @@ const TEXT_PRESETS = [
   { label: 'Small print', sample: 'The Family · 2026', preset: { text: 'The Family', fontFamily: 'Lato', fontSize: 16, color: '#555555', h: 30 } },
 ]
 
-export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onAddSticker, onAddFrame }) {
+// Text styles for newsletters. Colors and fonts follow the newsletter's theme.
+const newsletterPresets = (t) => [
+  { label: 'Newsletter name', sample: 'The Family Gazette', preset: { text: 'The Family Gazette', fontFamily: t.head, fontSize: 54, color: t.accent, bold: true, w: 720, h: 74, role: 'masthead' } },
+  { label: 'Headline', sample: 'Big News!', preset: { text: 'Headline', fontFamily: t.head, fontSize: 34, color: t.accent, bold: true, align: 'left', lineHeight: 1.15, w: 480, h: 50, role: 'headline' } },
+  { label: 'Subheading', sample: 'A smaller heading', preset: { text: 'A smaller heading', fontFamily: 'Lato', fontSize: 18, color: t.ink, bold: true, align: 'left', w: 340, h: 30 } },
+  { label: 'Story text', sample: 'Once upon a time…', preset: { text: 'Double-click to write your story.', fontFamily: t.body, fontSize: 14, color: t.ink, align: 'left', lineHeight: 1.6, w: 340, h: 300, role: 'article', notes: '' } },
+  { label: 'Photo caption', sample: 'Our trip to the lake', preset: { text: 'Add a caption', fontFamily: t.body, fontSize: 12, color: '#6b6258', italic: true, align: 'left', w: 300, h: 24, role: 'caption' } },
+  { label: 'Pull quote', sample: '“Best day ever!”', preset: { text: '“Best day ever!”', fontFamily: 'Playfair Display', fontSize: 26, color: t.accent, italic: true, w: 340, h: 80 } },
+  { label: 'Sign-off', sample: 'With love, The Family', preset: { text: 'With love,\nThe Family', fontFamily: 'Dancing Script', fontSize: 30, color: t.accent, w: 340, h: 90 } },
+]
+
+const SHAPES = [
+  { id: 'line', label: 'Line', preset: { shape: 'rect', w: 400, h: 3 } },
+  { id: 'thick', label: 'Thick bar', preset: { shape: 'rect', w: 720, h: 14 } },
+  { id: 'box', label: 'Box', preset: { shape: 'rect', w: 320, h: 220, radius: 10, opacity: 0.15 } },
+  { id: 'banner', label: 'Banner', preset: { shape: 'rect', w: 720, h: 110, radius: 10 } },
+  { id: 'circle', label: 'Circle', preset: { shape: 'ellipse', w: 160, h: 160, opacity: 0.25 } },
+]
+
+export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onAddArticle, onAddShape, onAddSticker, onAddFrame, kind = 'card', theme, pageSize, onAddPage }) {
   const [tab, setTab] = useState('photos')
+  const isNews = kind === 'newsletter'
+  const presets = isNews ? newsletterPresets(theme) : TEXT_PRESETS
+  const canAddPages = !!onAddPage
+  const layouts = useMemo(() => (canAddPages ? PAGE_LAYOUTS.map((l) => ({ ...l, page: layoutPage(l.id, theme, 'Your newsletter') })) : []), [canAddPages, theme])
+  const tabs = [
+    ['photos', '📷', 'Photos'],
+    ['text', 'Aa', 'Text'],
+    ...(canAddPages ? [['pages', '▤', 'Pages']] : []),
+    ['stickers', '★', isNews ? 'Decor' : 'Stickers'],
+  ]
   return (
     <aside className="left-panel">
       <nav className="tabs">
-        {[
-          ['photos', '📷', 'Photos'],
-          ['text', 'Aa', 'Text'],
-          ['stickers', '★', 'Stickers'],
-        ].map(([id, icon, label]) => (
+        {tabs.map(([id, icon, label]) => (
           <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
             <span className="tab-icon">{icon}</span>
             {label}
@@ -31,7 +59,7 @@ export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onA
         {tab === 'photos' && (
           <>
             <button className="btn primary block" onClick={onImport}>+ Add photos</button>
-            <p className="hint">Or drag photos from your computer straight onto the card. Drop one on a frame to fill it.</p>
+            <p className="hint">Or drag photos from your computer straight onto the {kind}. Drop one on a frame to fill it.</p>
             <div className="row-2">
               <button className="btn block" onClick={() => onAddFrame(false)}>▭ Square frame</button>
               <button className="btn block" onClick={() => onAddFrame(true)}>◯ Round frame</button>
@@ -56,8 +84,13 @@ export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onA
 
         {tab === 'text' && (
           <>
-            <p className="hint">Click a style to add it. Double-click text on the card to type.</p>
-            {TEXT_PRESETS.map((t) => (
+            <p className="hint">Click a style to add it. Double-click text on the {kind} to type.</p>
+            {isNews && (
+              <button className="btn primary block" onClick={onAddArticle} title="Adds a headline with a story box under it">
+                + Add a story (headline and text)
+              </button>
+            )}
+            {presets.map((t) => (
               <button key={t.label} className="text-preset" onClick={() => onAddText(t.preset)}>
                 <span
                   style={{
@@ -75,9 +108,36 @@ export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onA
           </>
         )}
 
+        {tab === 'pages' && (
+          <>
+            <p className="hint">Click a layout to add it as a new page after the one you're on. You can change everything on it after.</p>
+            <div className="layout-grid">
+              {layouts.map((l) => (
+                <button key={l.id} className="layout-btn" onClick={() => onAddPage(l.id)}>
+                  <Scaled w={pageSize.w} h={pageSize.h} scale={100 / pageSize.w} className="paper">
+                    <PageView page={l.page} size={pageSize} mode="thumb" />
+                  </Scaled>
+                  <small>{l.name}</small>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         {tab === 'stickers' && (
           <>
-            <p className="hint">Click to add, or drag onto the card. You can change colors after.</p>
+            <h4 style={{ marginTop: 0 }}>Shapes</h4>
+            <p className="hint">Lines, boxes and banners help organize a page. Put a box behind text to make a sidebar.</p>
+            <div className="shape-grid">
+              {SHAPES.map((sh) => (
+                <button key={sh.id} className="sticker-btn" onClick={() => onAddShape(sh.preset)} title={`Add a ${sh.label.toLowerCase()}`}>
+                  <div className={`shape-preview shape-${sh.id}`} />
+                  <small>{sh.label}</small>
+                </button>
+              ))}
+            </div>
+            <h4>Stickers</h4>
+            <p className="hint">Click to add, or drag onto the {kind}. You can change colors after.</p>
             <div className="sticker-grid">
               {Object.entries(STICKERS).map(([kind, s]) => (
                 <button
