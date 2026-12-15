@@ -1,5 +1,6 @@
 // Starter holiday card templates. Photos start empty: drop your own in.
 import { newProject, textEl, imageEl, stickerEl, shapeEl, cloneWithNewIds } from './model.js'
+import { NEWSLETTER_TEMPLATES } from './newsletterTemplates.js'
 
 const YEAR = new Date().getFullYear()
 const CREAM = '#fff8ef'
@@ -148,7 +149,9 @@ export const TEMPLATES = [
   { id: 'blank-folded', name: 'Blank folded card', make: blank('folded', 'My Holiday Card') },
 ]
 
+export { NEWSLETTER_TEMPLATES }
+
 export function fromTemplate(id) {
-  const t = TEMPLATES.find((x) => x.id === id)
+  const t = [...TEMPLATES, ...NEWSLETTER_TEMPLATES].find((x) => x.id === id)
   return cloneWithNewIds(t.make())
 }

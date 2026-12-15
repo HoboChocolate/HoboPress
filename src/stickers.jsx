@@ -149,6 +149,57 @@ export const STICKERS = {
       </g>
     ),
   },
+  sun: {
+    label: 'Sun',
+    color: '#f2a93b',
+    draw: (c) => (
+      <g fill={c} stroke={c}>
+        <circle cx="50" cy="50" r="20" stroke="none" />
+        <g strokeWidth="6" strokeLinecap="round">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+            <line key={a} x1="50" y1="18" x2="50" y2="6" transform={`rotate(${a} 50 50)`} />
+          ))}
+        </g>
+      </g>
+    ),
+  },
+  flower: {
+    label: 'Flower',
+    color: '#d98fa0',
+    draw: (c) => (
+      <g>
+        {[0, 72, 144, 216, 288].map((a) => (
+          <ellipse key={a} cx="50" cy="27" rx="14" ry="22" fill={c} transform={`rotate(${a} 50 50)`} />
+        ))}
+        <circle cx="50" cy="50" r="12" fill="#f2c14e" />
+      </g>
+    ),
+  },
+  house: {
+    label: 'House',
+    color: '#8b5e3c',
+    draw: (c) => (
+      <g>
+        <polygon points="50,8 94,46 82,46 82,92 18,92 18,46 6,46" fill={c} />
+        <rect x="42" y="62" width="16" height="30" fill="#fff8ef" />
+        <rect x="26" y="52" width="12" height="12" fill="#fff8ef" />
+        <rect x="62" y="52" width="12" height="12" fill="#fff8ef" />
+      </g>
+    ),
+  },
+  paw: {
+    label: 'Paw print',
+    color: '#5a4636',
+    draw: (c) => (
+      <g fill={c}>
+        <ellipse cx="50" cy="66" rx="22" ry="18" />
+        <ellipse cx="22" cy="40" rx="9" ry="12" transform="rotate(-20 22 40)" />
+        <ellipse cx="40" cy="24" rx="9" ry="12" />
+        <ellipse cx="60" cy="24" rx="9" ry="12" />
+        <ellipse cx="78" cy="40" rx="9" ry="12" transform="rotate(20 78 40)" />
+      </g>
+    ),
+  },
 }
 
 export function StickerSvg({ kind, color, style }) {

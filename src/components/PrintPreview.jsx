@@ -17,6 +17,11 @@ export function layoutSheets(project, paperId) {
   const ps = f.page
   const byName = (n) => project.pages.find((p) => p.name === n) || project.pages[0]
 
+  if (paperId === 'letterPage') {
+    // Newsletters: one page per letter sheet, in order.
+    return project.pages.map((page, i) => ({ size: ps, side: i % 2 ? 'even' : 'odd', label: page.name, slots: [{ page, x: 0, y: 0 }] }))
+  }
+
   if (paperId === 'letterFold') {
     return [
       { size: LETTER_L, side: 'outside', label: 'Sheet 1: outside (back + front cover)', slots: [{ page: byName('Back'), x: 0, y: 0 }, { page: byName('Front cover'), x: ps.w, y: 0 }] },
@@ -112,7 +117,10 @@ export default function PrintPreview({ project, onClose, notify }) {
 
   const emptyFrames = project.pages.flatMap((p) => p.elements.filter((e) => e.type === 'image' && !e.src).map(() => p.name))
 
+  const isNews = paper === 'letterPage'
   const sideLabels = paper === 'letterFold' ? ['Outside only', 'Inside only'] : ['Fronts only', 'Backs only']
+  const sideValues = isNews ? ['odd', 'even'] : ['outside', 'inside']
+  const showSides = !isNews || project.pages.length > 1
 
   return (
     <>
@@ -142,14 +150,16 @@ export default function PrintPreview({ project, onClose, notify }) {
                   ))}
                 </select>
               </div>
-              <div className="field">
-                <label>Which sides</label>
-                <select value={sides} onChange={(e) => setSides(e.target.value)}>
-                  <option value="all">Both sides</option>
-                  <option value="outside">{sideLabels[0]}</option>
-                  <option value="inside">{sideLabels[1]}</option>
-                </select>
-              </div>
+              {showSides && (
+                <div className="field">
+                  <label>{isNews ? 'Which pages' : 'Which sides'}</label>
+                  <select value={sides} onChange={(e) => setSides(e.target.value)}>
+                    <option value="all">{isNews ? `All ${project.pages.length} pages` : 'Both sides'}</option>
+                    <option value={sideValues[0]}>{isNews ? 'Odd pages only (1, 3, 5…)' : sideLabels[0]}</option>
+                    <option value={sideValues[1]}>{isNews ? 'Even pages only (2, 4, 6…)' : sideLabels[1]}</option>
+                  </select>
+                </div>
+              )}
               {emptyFrames.length > 0 && (
                 <div className="warn">
                   {emptyFrames.length === 1 ? '1 photo frame is' : `${emptyFrames.length} photo frames are`} still empty
@@ -163,8 +173,11 @@ export default function PrintPreview({ project, onClose, notify }) {
                   {paper === 'letterFold' && <li>No double-sided printer? Print <b>Outside only</b>, put the sheet back in the tray, then print <b>Inside only</b>.</li>}
                   {paper === 'letter2up' && <li>Each sheet makes two cards. Cut along the small marks at the edges.</li>}
                   {paper === 'card5x7' && <li>Set the paper size to 5 x 7 in your printer settings and load card stock.</li>}
-                  <li>Turn on <b>borderless</b> printing if your printer has it, for color right to the edge.</li>
-                  <li>Set scale to <b>100%</b> (or "actual size") so the card prints at its true size.</li>
+                  {isNews && project.pages.length > 1 && <li>To print on both sides, choose <b>double-sided, flip on long edge</b>.</li>}
+                  {isNews && project.pages.length > 1 && <li>No double-sided printer? Print <b>Odd pages only</b>, put the stack back in the tray, then print <b>Even pages only</b>.</li>}
+                  {isNews && <li>Keep words and photos inside the dashed margin line you see while editing. Most home printers can't print the very edge of the paper.</li>}
+                  {!isNews && <li>Turn on <b>borderless</b> printing if your printer has it, for color right to the edge.</li>}
+                  <li>Set scale to <b>100%</b> (or "actual size") so the {isNews ? 'newsletter' : 'card'} prints at its true size.</li>
                 </ul>
               </div>
               <div className="print-actions">

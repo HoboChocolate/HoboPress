@@ -210,3 +210,36 @@ kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px;
 .warn { background: #fdecea; border: 1px solid #efb7b2; color: #7d1d17; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.45; }
 .panel-body { overflow-x: hidden; }
 .row-2 .btn { min-width: 0; padding-left: 6px; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- newsletters ---------- */
+.home-section { margin-top: 36px; }
+.margin-guide { position: absolute; border: 1px dashed rgba(47,111,223,.35); pointer-events: none; }
+.overflow-flag {
+  position: absolute; right: 0; bottom: -22px; background: #c0392b; color: #fff; font: 700 12px 'Lato', sans-serif;
+  padding: 2px 8px; border-radius: 0 0 6px 6px; pointer-events: none; white-space: nowrap; z-index: 2;
+}
+.page-tab.add-page { padding: 5px 14px; color: var(--muted); border-style: dashed; font-weight: 700; }
+.page-tab.add-page:hover { color: var(--red); border-color: var(--red); }
+.layout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.layout-btn {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.layout-btn:hover { border-color: var(--red); }
+.layout-btn small { font-size: 11px; color: var(--muted); text-align: center; }
+.shape-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.shape-grid .sticker-btn { cursor: pointer; }
+.shape-preview { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; position: relative; }
+.shape-preview::after { content: ''; background: var(--green); display: block; }
+.shape-line::after { width: 44px; height: 3px; }
+.shape-thick::after { width: 44px; height: 9px; }
+.shape-box::after { width: 40px; height: 30px; border-radius: 5px; opacity: .3; }
+.shape-banner::after { width: 46px; height: 18px; border-radius: 4px; }
+.shape-circle::after { width: 36px; height: 36px; border-radius: 50%; opacity: .4; }
+.ai-box { background: #f3f6fd; border: 1px solid #d6e0f5; border-radius: 10px; padding: 10px; margin-bottom: 14px; }
+.ai-box > label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .03em; }
+.ai-box textarea {
+  width: 100%; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px;
+  resize: vertical; margin-bottom: 8px; background: #fff;
+}
+.ai-box .hint { margin: 0; }
