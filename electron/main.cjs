@@ -75,6 +75,40 @@ ipcMain.handle('print:pdf', async (_e, { suggestedName }) => {
   return res.filePath
 })
 
+ipcMain.handle('export:web', async (_e, { folder, files }) => {
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Where should the export folder go?',
+    properties: ['openDirectory', 'createDirectory'],
+    buttonLabel: 'Save here',
+  })
+  if (res.canceled || !res.filePaths[0]) return null
+
+  const root = path.join(res.filePaths[0], folder)
+  await fs.mkdir(root, { recursive: true })
+
+  for (const f of files) {
+    const target = path.join(root, f.name)
+    // Names come from our own exporter, but this is the one place a bad
+    // one could write outside the folder the user chose, so check anyway.
+    if (target !== root && !target.startsWith(root + path.sep)) {
+      throw new Error(`refusing to write outside the export folder: ${f.name}`)
+    }
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    await fs.writeFile(target, Buffer.from(f.bytes))
+  }
+
+  // The print view is on screen while this runs, so the PDF is exactly the
+  // sheets shown in the preview, at true page size.
+  const pdf = await win.webContents.printToPDF({
+    printBackground: true,
+    preferCSSPageSize: true,
+    margins: { marginType: 'none' },
+  })
+  await fs.writeFile(path.join(root, 'newsletter.pdf'), pdf)
+
+  return root
+})
+
 ipcMain.handle('print:paper', async () => {
   return new Promise((resolve) => {
     win.webContents.print({ printBackground: true, margins: { marginType: 'none' } }, (ok, reason) =>

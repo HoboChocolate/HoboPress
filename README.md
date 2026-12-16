@@ -40,6 +40,25 @@ same app can later run on a website.
   - Print preview, print and Save as PDF, one page per letter sheet, with
     odd/even page printing for printers without double-sided printing.
 
+- **Export for the web** (newsletters and cards). From Print preview, writes a
+  folder you copy onto a website:
+  - `newsletter.html` - the same pages the app prints, as a real web page.
+    Scales to fit a phone, with an **Actual size** button, because a letter
+    page shrunk to a phone screen puts body text at about six pixels.
+  - `newsletter.pdf` - the print version, at true page size.
+  - `img/` - the photos, written out as ordinary files at web size. Inside a
+    project they are data URLs up to 2400px for printing; inlining those into
+    HTML would be megabytes of base64 over somebody's phone.
+  - `news-entry.json` - the block to paste into a site's news feed.
+  - `HOW-TO-PUBLISH.txt` - where to copy it and what to paste.
+
+  The app never writes to your website itself. It writes a folder; you copy it
+  over when you are ready.
+
+  Fonts in the exported page come from Google Fonts rather than being bundled,
+  since the page is going on the internet anyway and it keeps the folder small.
+  The app itself still works offline.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org/) 20 or newer.

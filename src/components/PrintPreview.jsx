@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import PageView from './PageView.jsx'
 import Scaled from './Scaled.jsx'
 import { FORMATS, PAPERS, inch } from '../model.js'
-import { printPaper, savePdf } from '../storage.js'
+import { printPaper, savePdf, exportWeb } from '../storage.js'
 
 const LETTER_L = { w: inch(11), h: inch(8.5) }
 const LETTER_P = { w: inch(8.5), h: inch(11) }
@@ -115,6 +115,22 @@ export default function PrintPreview({ project, onClose, notify }) {
     }
   }
 
+  // The HTML always carries every page, but the PDF is whatever the print
+  // view is showing. If a side filter is on, those two would disagree, so
+  // clear it first and let the portal repaint before the PDF is taken.
+  const exportForWeb = async () => {
+    if (sides !== 'all') {
+      setSides('all')
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    }
+    // Loaded on demand: the exporter pulls in react-dom/server, which is
+    // about 150 kB the app has no use for until this button is pressed.
+    const { buildWebExport } = await import('../webExport.jsx')
+    const bundle = await buildWebExport(project)
+    const root = await exportWeb(bundle)
+    return root && { root, bundle }
+  }
+
   const emptyFrames = project.pages.flatMap((p) => p.elements.filter((e) => e.type === 'image' && !e.src).map(() => p.name))
 
   const isNews = paper === 'letterPage'
@@ -184,6 +200,14 @@ export default function PrintPreview({ project, onClose, notify }) {
                 <button className="btn primary block" disabled={busy} onClick={() => run(printPaper)}>🖨 Print…</button>
                 <button className="btn block" disabled={busy} onClick={() => run(() => savePdf(project.title), (p) => `PDF saved to ${p}`)}>
                   ⤓ Save as PDF
+                </button>
+                <button
+                  className="btn block"
+                  disabled={busy}
+                  onClick={() => run(exportForWeb, ({ root, bundle }) =>
+                    `Exported ${bundle.pageCount} page${bundle.pageCount === 1 ? '' : 's'} to ${root}`)}
+                >
+                  ⇪ Export for the web…
                 </button>
                 <button className="btn ghost block" onClick={onClose}>Back to editing</button>
               </div>

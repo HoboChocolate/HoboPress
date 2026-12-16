@@ -109,3 +109,15 @@ export function loadAutosave() {
   }
 }
 export const clearAutosave = () => localStorage.removeItem(AUTOSAVE_KEY)
+
+/**
+ * Writes an export bundle into a folder the user picks, and puts the PDF in
+ * beside it. Desktop only: a browser tab cannot write a folder, and zipping
+ * one would mean pulling in a zip library for a button most people will
+ * press from the app.
+ */
+export async function exportWeb(bundle) {
+  const d = desktop()
+  if (!d) throw new Error('Exporting a folder needs the desktop app, not the browser version.')
+  return d.exportWeb({ folder: bundle.folder, files: bundle.files })
+}
