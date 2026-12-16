@@ -49,7 +49,9 @@ same app can later run on a website.
   - `img/` - the photos, written out as ordinary files at web size. Inside a
     project they are data URLs up to 2400px for printing; inlining those into
     HTML would be megabytes of base64 over somebody's phone.
-  - `news-entry.json` - the block to paste into a site's news feed.
+  - `news-entry.json` - the block to paste into a site's news feed, with
+    the newsletter and PDF as a `links` field rather than paths buried in
+    the body text.
   - `HOW-TO-PUBLISH.txt` - where to copy it and what to paste.
 
   The app never writes to your website itself. It writes a folder; you copy it

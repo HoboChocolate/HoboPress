@@ -77,19 +77,41 @@ function dataUrlMime(src) {
 }
 
 /**
+ * Does this image actually use its alpha channel? A photograph saved as a
+ * PNG is RGBA but opaque everywhere, and keeping it as PNG on that evidence
+ * alone cost 600 kB on the first real newsletter. Checked on a thumbnail:
+ * scaling only ever blends alpha, so an image that is opaque at full size is
+ * still opaque at 64px, and one with a hole in it still has one.
+ */
+function usesTransparency(img) {
+  const N = 64
+  const s = Math.min(1, N / Math.max(img.naturalWidth, img.naturalHeight))
+  const w = Math.max(1, Math.round(img.naturalWidth * s))
+  const h = Math.max(1, Math.round(img.naturalHeight * s))
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const x = c.getContext('2d', { willReadFrequently: true })
+  x.drawImage(img, 0, 0, w, h)
+  const d = x.getImageData(0, 0, w, h).data
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true
+  return false
+}
+
+/**
  * Redraws a data-URL photo at web size. Returns the bytes plus the extension
- * to save it under. PNGs stay PNG because they may be a logo with
- * transparency; everything else becomes JPEG on white, which is what a
- * photograph wants.
+ * to save it under. A PNG stays PNG only if it really is see-through, which
+ * means a logo; everything else becomes JPEG on white, which is what a
+ * photograph wants and a tenth of the size.
  */
 async function toWebImage(src, maxSide) {
-  const keepPng = dataUrlMime(src) === 'image/png'
   const img = await new Promise((resolve, reject) => {
     const i = new Image()
     i.onload = () => resolve(i)
     i.onerror = () => reject(new Error('could not read a photo'))
     i.src = src
   })
+  const keepPng = dataUrlMime(src) === 'image/png' && usesTransparency(img)
 
   const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight))
   const w = Math.max(1, Math.round(img.naturalWidth * scale))
@@ -280,10 +302,17 @@ export async function buildWebExport(project, options = {}) {
   files.push({ name: 'newsletter.html', bytes: enc(html) })
 
   // The block to paste into the site's news.json, already punctuated.
+  // The links go in a field of their own rather than into the body: a feed
+  // that escapes its post text, as it should, would render a path written
+  // in there as characters nobody can click.
   const newsEntry = {
     date: iso,
     title: project.title.toUpperCase(),
-    body: `The ${dateLabel} newsletter is up.\n\nRead it here: newsletters/${folder}/newsletter.html`,
+    body: `The ${dateLabel} newsletter is up.`,
+    links: [
+      { label: 'Read the newsletter', href: `newsletters/${folder}/newsletter.html` },
+      { label: 'Print version (PDF)', href: `newsletters/${folder}/newsletter.pdf` },
+    ],
     photos: [],
   }
   files.push({ name: 'news-entry.json', bytes: enc(JSON.stringify(newsEntry, null, 2) + '\n') })
@@ -311,6 +340,14 @@ it over when you are ready.
 2. Open public/family/news.json and paste the block from news-entry.json
    into the "posts" list. Remember the comma: every post except the last
    one needs a comma after its closing brace.
+
+   The two links are in a "links" field rather than written into the body,
+   because a feed that escapes its post text would show a path typed in
+   there as plain characters nobody can click. The labels are only
+   suggestions - reword them to suit the site. On a Commodore-styled page,
+   for instance:
+
+      { "label": "LOAD \"NEWSLETTER\",8,1", "href": "..." }
 
 3. Check the file is still valid JSON before you push:
 
