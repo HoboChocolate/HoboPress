@@ -347,7 +347,7 @@ it over when you are ready.
    suggestions - reword them to suit the site. On a Commodore-styled page,
    for instance:
 
-      { "label": "LOAD \"NEWSLETTER\",8,1", "href": "..." }
+      { "label": "LOAD \\"NEWSLETTER\\",8,1", "href": "..." }
 
 3. Check the file is still valid JSON before you push:
 
