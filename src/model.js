@@ -104,7 +104,7 @@ export function textEl(props) {
     shadow: false,
     columns: 1,
     // role: '' | 'masthead' | 'headline' | 'article' | 'caption'.
-    // Articles also carry `notes` (Randy's short brief) and an `articleId`
+    // Articles also carry `notes` (Randolph's short brief) and an `articleId`
     // shared with their headline, ready for AI-written articles later.
     role: '',
     ...props,
