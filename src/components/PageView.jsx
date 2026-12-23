@@ -51,7 +51,7 @@ export function backgroundStyle(bg) {
   return base
 }
 
-function ElementBody({ el, mode, editing, onTextInput }) {
+function ElementBody({ el, mode, editing, onTextInput, textScale }) {
   switch (el.type) {
     case 'image': {
       const frame = {
@@ -144,6 +144,18 @@ function ElementBody({ el, mode, editing, onTextInput }) {
         )
       }
       if (mode === 'edit') return <TextBody style={style} text={el.text} />
+      if (textScale > 1) {
+        // Drawn large, then shrunk back to the same size and place.
+        Object.assign(style, {
+          width: `${textScale * 100}%`,
+          height: `${textScale * 100}%`,
+          fontSize: el.fontSize * textScale,
+          transform: `scale(${1 / textScale})`,
+          transformOrigin: '0 0',
+        })
+        if (style.columnGap) style.columnGap *= textScale
+        if (el.shadow) style.textShadow = `0 ${2 * textScale}px ${6 * textScale}px rgba(0,0,0,.35)`
+      }
       return <div style={style}>{el.text}</div>
     }
     case 'sticker':
@@ -189,8 +201,9 @@ function TextBody({ style, text }) {
 /**
  * Renders one page at real size (96 px per inch).
  * mode: 'edit' | 'thumb' | 'print'
+ * textScale: lay text out this many times larger, then shrink it back (web pages)
  */
-export default function PageView({ page, size, mode = 'thumb', margin, editingId, onElementPointerDown, onElementDoubleClick, onTextInput, children }) {
+export default function PageView({ page, size, mode = 'thumb', margin, editingId, onElementPointerDown, onElementDoubleClick, onTextInput, textScale = 1, children }) {
   return (
     <div
       className={`page page-${mode}`}
@@ -217,6 +230,7 @@ export default function PageView({ page, size, mode = 'thumb', margin, editingId
             el={el}
             mode={mode}
             editing={editingId === el.id}
+            textScale={textScale}
             onTextInput={onTextInput ? (t, done) => onTextInput(el.id, t, done) : undefined}
           />
         </div>

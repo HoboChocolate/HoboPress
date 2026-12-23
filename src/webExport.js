@@ -10,6 +10,10 @@ import playerSource from './stereo/webPlayer.js?raw'
 import { STEREO_CSS } from './stereo/webPlayer.js'
 
 const WEB_MAX = 1600
+// Browsers can be set to a minimum text size, which would enlarge small words
+// until they spill out of their boxes. Text laid out this many times larger is
+// never "too small", and it is shrunk back to the right size on the page.
+const TEXT_SCALE = 4
 
 // The same font files the editor and the PDF use, carried inside the page.
 // Fonts fetched from elsewhere can be blocked, or be a slightly different
@@ -102,7 +106,7 @@ export async function exportNewsletter(project, { title, dateLabel }) {
         return el.type === 'image' && el.src ? { ...el, src: `img/${names.get(el.stereo ? el.stereo.left : el.src)}` } : el
       }),
     }
-    return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print' }))}</div></div>`
+    return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print', textScale: TEXT_SCALE }))}</div></div>`
   })
   return { html: wrap({ title, dateLabel, size, sheets, fonts: fontCss(fonts), stereo }), images }
 }
