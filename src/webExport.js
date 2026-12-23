@@ -74,7 +74,9 @@ export async function exportNewsletter(project, { title, dateLabel }) {
     }
     return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print' }))}</div></div>`
   })
-  const families = [...fonts].map((f) => WEB_FONTS[f]).filter(Boolean)
+  // Google can reject a request whose families are out of order, and the page
+  // would quietly fall back to a plain font.
+  const families = [...fonts].sort((a, b) => a.localeCompare(b)).map((f) => WEB_FONTS[f]).filter(Boolean)
   return { html: wrap({ title, dateLabel, size, sheets, families }), images }
 }
 
