@@ -28,5 +28,8 @@ contextBridge.exposeInMainWorld('hobo', {
   publishChooseSite: () => ipcRenderer.invoke('publish:choose-site'),
   publishPreview: (args) => ipcRenderer.invoke('publish:preview', args),
   publishGo: (args) => ipcRenderer.invoke('publish:go', args),
+  familyList: () => ipcRenderer.invoke('family:list'),
+  familySave: (args) => ipcRenderer.invoke('family:save', args),
+  familyEmail: (args) => ipcRenderer.invoke('family:email', args),
   publishOpenSite: () => ipcRenderer.invoke('publish:open-site'),
 })

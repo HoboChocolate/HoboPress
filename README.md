@@ -79,6 +79,17 @@ you want one), shows you a preview, and only puts it online when you press
 - Photos are shrunk for the web, which also removes hidden details such as the
   place a photo was taken. (The PDF keeps the full-size pictures.)
 
+## Tell the family
+
+After publishing, press **✉ Tell the family**. HoboPress fills in an email with
+the link and opens it in Gmail in your web browser. You look it over and press
+Send there. HoboPress never sends anything itself and has no email password.
+
+- Paste your family's addresses once. They are kept in HoboPress's settings on
+  this computer, not in this project and not on the website.
+- Everyone goes in Bcc, so nobody sees anyone else's address.
+- Use the same addresses that can sign in to the family pages.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org/) 20 or newer.

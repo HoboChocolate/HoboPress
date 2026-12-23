@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Sheet, layoutSheets } from './PrintPreview.jsx'
 import { FORMATS } from '../model.js'
 import { desktop } from '../storage.js'
+import FamilyMail from './FamilyMail.jsx'
 import { exportNewsletter } from '../webExport.js'
 
 const today = () => {
@@ -28,6 +29,7 @@ export default function PublishDialog({ project, last, onClose, onPublished }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
+  const [mailing, setMailing] = useState(null) // the issue to email about
 
   const ps = FORMATS[project.format].page
   const sheets = useMemo(() => layoutSheets(project, 'letterPage'), [project])
@@ -112,15 +114,19 @@ export default function PublishDialog({ project, last, onClose, onPublished }) {
       <div className="modal-backdrop">
         <div className="modal publish-modal" role="dialog" aria-label="Publish to the family site">
           <header className="modal-head">
-            <h2>{done ? 'Published!' : 'Publish to the family site'}</h2>
+            <h2>{mailing ? 'Tell the family' : done ? 'Published!' : 'Publish to the family site'}</h2>
             <button className="btn ghost" onClick={onClose} disabled={!!busy} aria-label="Close">✕</button>
           </header>
-          {done ? (
+          {mailing ? (
+            <FamilyMail issue={mailing} onBack={() => setMailing(null)} />
+          ) : done ? (
             <div className="publish-body">
               <p><b>{ready.title}</b> {done.isUpdate ? 'has been updated' : 'is on its way'}. The website usually takes a minute or two to show it.</p>
               <p className="sub">Save this newsletter too. HoboPress will then remember it is this issue, so publishing again updates it instead of posting a second one.</p>
+              <p className="sub">Open the family news and check the page before you email everyone.</p>
               <div className="publish-actions">
                 <button className="btn" onClick={() => api.publishOpenSite()}>Open family news</button>
+                <button className="btn" onClick={() => setMailing({ title: ready.title, body: ready.body, url: done.url })}>✉ Tell the family</button>
                 <button className="btn primary" onClick={onClose}>Done</button>
               </div>
             </div>
@@ -131,6 +137,7 @@ export default function PublishDialog({ project, last, onClose, onPublished }) {
                   <legend>This newsletter was published before, as “{last.title}”</legend>
                   <label className="check-row"><input type="radio" name="again" checked={again === 'update'} onChange={() => pickAgain('update')} /> Update that issue</label>
                   <label className="check-row"><input type="radio" name="again" checked={again === 'new'} onChange={() => pickAgain('new')} /> Post it as a new issue, and keep the old one</label>
+                  <button className="btn small" disabled={!!busy} onClick={() => setMailing({ title: last.title, body: last.body, url: `https://hobochocolate.com/family/newsletters/${last.folder}/newsletter.html` })}>✉ Tell the family about it</button>
                 </fieldset>
               )}
               <div className="field">

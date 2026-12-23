@@ -259,6 +259,9 @@ kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px;
 .publish-checks .check span { font-weight: 700; }
 .publish-checks .ok span { color: #1f5c3a; }
 .publish-checks .bad, .publish-checks .unknown { color: #7d1d17; }
+.family-mail textarea { width: 100%; font: inherit; line-height: 1.45; padding: 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.family-people { max-height: 96px; overflow: auto; }
+.publish-again .btn { margin-bottom: 12px; }
 .publish-links { display: flex; gap: 8px; margin-top: 10px; }
 .publish-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .publish-actions .sub { flex: 1; margin: 0; }

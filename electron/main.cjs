@@ -1,10 +1,11 @@
 // HoboPress desktop shell. The app itself is a normal web app (src/),
 // so it can later be published on a website unchanged.
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard } = require('electron')
 const path = require('path')
 const fs = require('fs/promises')
 const pub = require('./publish.cjs')
 const stereo = require('./stereo.cjs')
+const family = require('./family.cjs')
 
 const isDev = !app.isPackaged && process.env.HOBOPRESS_DEV === '1'
 let win
@@ -172,6 +173,27 @@ handle('publish:go', async ({ folder, date, title, body }) => {
 })
 
 handle('publish:open-site', () => shell.openExternal(`${pub.SITE_URL}/family/news`))
+
+// ---------- tell the family ----------
+const familyPeople = async () => family.readAddresses(((await readSettings()).family || []).join('\n'))
+
+handle('family:list', async () => ({ people: await familyPeople() }))
+
+handle('family:save', async ({ text }) => {
+  const people = family.readAddresses(text)
+  if (!people.length && String(text || '').trim()) throw new Error('No email addresses were found in that. They look like name@example.com.')
+  await fs.writeFile(settingsFile(), JSON.stringify({ ...(await readSettings()), family: people }, null, 2))
+  return { people }
+})
+
+handle('family:email', async ({ subject, message }) => {
+  const people = await familyPeople()
+  if (!people.length) throw new Error('Add your family list first.')
+  const { url, pasteBcc } = family.gmailLink({ people, subject: String(subject), message: String(message) })
+  if (pasteBcc) clipboard.writeText(people.join(', '))
+  await shell.openExternal(url)
+  return { pasteBcc }
+})
 
 // ---------- 3D photos ----------
 const studioPlaces = async () => {
