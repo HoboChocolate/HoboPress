@@ -1,0 +1,148 @@
+// Turns a newsletter into a web page: the same pages you see in the editor,
+// scaled to fit any screen, with photos shrunk for the web and kept as
+// separate files.
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import PageView from './components/PageView.jsx'
+import { FORMATS } from './model.js'
+
+const WEB_MAX = 1600
+
+// Google Fonts names and styles for the fonts HoboPress ships with.
+const WEB_FONTS = {
+  'Mountains of Christmas': 'Mountains+of+Christmas:wght@400;700',
+  'Great Vibes': 'Great+Vibes',
+  'Dancing Script': 'Dancing+Script:wght@400;700',
+  'Playfair Display': 'Playfair+Display:ital,wght@0,400;0,700;1,400;1,700',
+  Cinzel: 'Cinzel:wght@400;700',
+  Lato: 'Lato:ital,wght@0,400;0,700;1,400',
+  Merriweather: 'Merriweather:ital,wght@0,400;0,700;1,400',
+  Oswald: 'Oswald:wght@400;700',
+}
+
+export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
+const split = (dataUrl) => {
+  const i = dataUrl.indexOf(',')
+  return { type: dataUrl.slice(5, i).split(';')[0], base64: dataUrl.slice(i + 1) }
+}
+
+// Only pictures with see-through parts need to stay PNG, which is far bigger.
+function seeThrough(c) {
+  const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true
+  return false
+}
+
+async function shrink(src) {
+  const { type } = split(src)
+  // Moving pictures and drawings would be ruined by redrawing them.
+  if (type === 'image/gif' || type === 'image/svg+xml') return src
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const scale = Math.min(1, WEB_MAX / Math.max(img.naturalWidth, img.naturalHeight))
+  const c = document.createElement('canvas')
+  c.width = Math.round(img.naturalWidth * scale)
+  c.height = Math.round(img.naturalHeight * scale)
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+  // Redrawing also drops hidden details phones save in photos, like location.
+  return type === 'image/jpeg' || !seeThrough(c) ? c.toDataURL('image/jpeg', 0.84) : c.toDataURL('image/png')
+}
+
+export async function exportNewsletter(project, { title, dateLabel }) {
+  const size = FORMATS[project.format].page
+  const names = new Map() // original photo -> file name
+  const images = []
+  for (const el of project.pages.flatMap((p) => p.elements)) {
+    if (el.type !== 'image' || !el.src || names.has(el.src)) continue
+    const { type, base64 } = split(await shrink(el.src))
+    const name = `photo-${String(images.length + 1).padStart(2, '0')}.${EXT[type] || 'jpg'}`
+    names.set(el.src, name)
+    images.push({ name, base64 })
+  }
+
+  const fonts = new Set()
+  const sheets = project.pages.map((page) => {
+    const web = {
+      ...page,
+      elements: page.elements.map((el) => {
+        if (el.type === 'text') fonts.add(el.fontFamily)
+        return el.type === 'image' && el.src ? { ...el, src: `img/${names.get(el.src)}` } : el
+      }),
+    }
+    return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print' }))}</div></div>`
+  })
+  const families = [...fonts].map((f) => WEB_FONTS[f]).filter(Boolean)
+  return { html: wrap({ title, dateLabel, size, sheets, families }), images }
+}
+
+function wrap({ title, dateLabel, size, sheets, families }) {
+  const t = escapeHtml(title)
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t}</title>
+<meta name="robots" content="noindex, nofollow">
+${families.length ? `<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join('&amp;')}&amp;display=swap">` : ''}
+<style>
+  *,*::before,*::after{ box-sizing:border-box; }
+  body{ margin:0; padding:20px 12px 48px; background:#efeae1; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .bar{ max-width:${size.w}px; margin:0 auto 18px; color:#5a5147; display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .bar h1{ margin:0; font-size:1.2rem; }
+  .bar p{ margin:.2em 0 0; font-size:.85rem; }
+  .bar .grow{ flex:1 1 auto; min-width:0; }
+  .bar a,#zoom{ font:inherit; font-size:.85rem; cursor:pointer; white-space:nowrap; text-decoration:none; background:#fff; color:#5a5147; border:1px solid #cfc6b8; border-radius:5px; padding:.45em .8em; }
+  .sheet{ max-width:${size.w}px; margin:0 auto 22px; overflow:hidden; }
+  .sheet-inner{ width:${size.w}px; height:${size.h}px; transform-origin:0 0; background:#fff; box-shadow:0 10px 30px rgba(40,32,22,.18); }
+  body.actual{ padding-left:0; padding-right:0; }
+  body.actual .sheet{ max-width:none; width:${size.w}px; margin-left:12px; margin-right:12px; }
+  body.actual .bar{ padding:0 12px; }
+  @media print{
+    body{ background:none; padding:0; }
+    .bar{ display:none; }
+    .sheet{ margin:0; max-width:none; height:auto !important; overflow:visible; break-after:page; }
+    .sheet:last-of-type{ break-after:auto; }
+    .sheet-inner{ transform:none !important; box-shadow:none; }
+    *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    @page{ size:${size.w / 96}in ${size.h / 96}in; margin:0; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="grow"><h1>${t}</h1><p>${escapeHtml(dateLabel)}</p></div>
+  <a href="/family/news">Family news</a>
+  <button id="zoom" type="button">Actual size</button>
+</div>
+${sheets.join('\n')}
+<script>
+// Fit each page to the screen, and set its height so pages stack properly.
+(function () {
+  var actual = false, btn = document.getElementById('zoom');
+  function fit() {
+    document.querySelectorAll('.sheet').forEach(function (s) {
+      var k = actual ? 1 : Math.min(1, s.clientWidth / ${size.w});
+      s.firstElementChild.style.transform = 'scale(' + k + ')';
+      s.style.height = (${size.h} * k) + 'px';
+    });
+  }
+  btn.addEventListener('click', function () {
+    actual = !actual;
+    document.body.classList.toggle('actual', actual);
+    btn.textContent = actual ? 'Fit to screen' : 'Actual size';
+    fit();
+  });
+  window.addEventListener('resize', fit);
+  fit();
+})();
+</script>
+</body>
+</html>
+`
+}

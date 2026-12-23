@@ -10,6 +10,7 @@
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder",
     "lint": "oxlint",
+    "test": "node --test \"test/*.test.cjs\"",
     "preview": "vite preview"
   },
   "dependencies": {

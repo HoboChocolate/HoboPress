@@ -40,6 +40,22 @@ same app can later run on a website.
   - Print preview, print and Save as PDF, one page per letter sheet, with
     odd/even page printing for printers without double-sided printing.
 
+## Publish to the family site
+
+In a newsletter, press **🌐 Publish**. HoboPress makes a web page (and a PDF if
+you want one), shows you a preview, and only puts it online when you press
+**Publish now**. It adds a post to `/family/news` for you.
+
+- It needs the `hobochocolate_com` folder on the same computer, on the `main`
+  branch, and uses the git sign-in that folder already has.
+- Before publishing it checks two things the way a stranger would: that the
+  website's GitHub project is private, and that the family pages ask people to
+  sign in. If either check fails, or can't be done, nothing is published.
+- Only the newsletter and `news.json` are sent. Other unfinished work in the
+  website folder is left alone.
+- Photos are shrunk for the web, which also removes hidden details such as the
+  place a photo was taken. (The PDF keeps the full-size pictures.)
+
 ## Run it
 
 You need [Node.js](https://nodejs.org/) 20 or newer.
@@ -53,6 +69,7 @@ While working on the code:
 
 ```bash
 npm run dev      # live-reloading desktop app
+npm test         # checks the publishing code
 npm run web      # same app in your web browser at http://localhost:5173
 ```
 

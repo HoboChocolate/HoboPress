@@ -71,7 +71,7 @@ function CropMarks({ sheet, ps }) {
   )
 }
 
-function Sheet({ sheet, ps }) {
+export function Sheet({ sheet, ps }) {
   return (
     <div className="sheet" style={{ width: sheet.size.w, height: sheet.size.h, position: 'relative', background: '#fff', overflow: 'hidden' }}>
       {sheet.slots.map((s, i) => (

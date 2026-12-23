@@ -4,12 +4,13 @@ import Scaled from './Scaled.jsx'
 import LeftPanel from './LeftPanel.jsx'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import PrintPreview from './PrintPreview.jsx'
+import PublishDialog from './PublishDialog.jsx'
 import useHistory from '../useHistory.js'
 import { FORMATS, clonePage, imageEl, nounFor, renumberPages, shapeEl, stickerEl, textEl, uid } from '../model.js'
 import { THEMES, layoutPage } from '../newsletterTemplates.js'
 import { aiWritingAvailable, draftArticle, wordsThatFit } from '../ai/articles.js'
 import { STICKERS } from '../stickers.jsx'
-import { autosave, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
+import { autosave, desktop, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
 
 const MIN = 16
 const SNAP = 6
@@ -33,6 +34,10 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const [filePath, setFilePath] = useState(initialPath || null)
   const [dirty, setDirty] = useState(false)
   const [showPrint, setShowPrint] = useState(false)
+  const [showPublish, setShowPublish] = useState(false)
+  // Which website issue this newsletter became. Kept apart from the pages so
+  // Undo can't forget it; saved into the file with everything else.
+  const [published, setPublished] = useState(initial.published || null)
   const stageRef = useRef(null)
   const pageRef = useRef(null)
   const drag = useRef(null)
@@ -141,9 +146,9 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
 
   // Autosave a moment after changes, so a crash or closed window loses little.
   useEffect(() => {
-    const t = setTimeout(() => autosave(project), 800)
+    const t = setTimeout(() => autosave(withIssue(project, published)), 800)
     return () => clearTimeout(t)
-  }, [project])
+  }, [project, published])
 
   // ---------- zoom to fit ----------
   useLayoutEffect(() => {
@@ -399,15 +404,19 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const doSave = useCallback(
     async (saveAs = false) => {
       try {
-        const path = await saveProject(h.current(), saveAs ? null : filePath)
+        const path = await saveProject(withIssue(h.current(), published), saveAs ? null : filePath)
+        // On the desktop, no path means the save window was cancelled.
+        if (!path && desktop()) return false
         if (path) setFilePath(path)
         setDirty(false)
         notify(path ? `Saved to ${path}` : `${noun === 'card' ? 'Card' : 'Newsletter'} downloaded as a .hobo file`)
+        return true
       } catch (err) {
         notify(`Could not save: ${err.message}`)
+        return false
       }
     },
-    [filePath, h, notify, noun],
+    [filePath, h, notify, noun, published],
   )
 
   const doOpen = async () => {
@@ -417,6 +426,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       if (!res) return
       h.reset(res.project)
       setPhotos(collectPhotos(res.project))
+      setPublished(res.project.published || null)
       setFilePath(res.filePath)
       setPageIdx(0)
       setSelectedId(null)
@@ -429,7 +439,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   // ---------- keyboard ----------
   useEffect(() => {
     const onKey = (e) => {
-      if (showPrint) return
+      if (showPrint || showPublish) return
       const tag = e.target.tagName
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable
       const mod = e.ctrlKey || e.metaKey
@@ -478,7 +488,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showPrint, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
+  }, [showPrint, showPublish, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
 
   useEffect(() => {
     const warn = (e) => {
@@ -490,6 +500,16 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  // "Save" was picked in the "Save before closing?" question. If saving is
+  // cancelled or fails, the window stays open.
+  useEffect(
+    () =>
+      desktop()?.onSaveThenClose(async () => {
+        if (await doSave(false)) desktop().closeNow()
+      }),
+    [doSave],
+  )
 
   const goHome = () => {
     if (dirty && !confirm(`Go back home? Your ${noun} is autosaved, but save it to a file to keep it for sure.`)) return
@@ -517,6 +537,11 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
         <button className="btn primary" onClick={() => { endEdit(); setSelectedId(null); setShowPrint(true) }} title="Print preview (Ctrl+P)">
           🖨 Print preview
         </button>
+        {multi && desktop() && (
+          <button className="btn primary" onClick={() => { endEdit(); setSelectedId(null); setShowPublish(true) }} title="Put this newsletter on the family website">
+            🌐 Publish
+          </button>
+        )}
       </header>
 
       <div className="workspace">
@@ -635,9 +660,22 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       </div>
 
       {showPrint && <PrintPreview project={project} onClose={() => setShowPrint(false)} notify={notify} />}
+      {showPublish && (
+        <PublishDialog
+          project={project}
+          last={published}
+          onClose={() => setShowPublish(false)}
+          onPublished={(info) => {
+            setPublished(info)
+            setDirty(true)
+          }}
+        />
+      )}
     </div>
   )
 }
+
+const withIssue = (project, published) => (published ? { ...project, published } : project)
 
 const HANDLES = [
   [-1, -1, 'nwse'], [0, -1, 'ns'], [1, -1, 'nesw'], [1, 0, 'ew'],

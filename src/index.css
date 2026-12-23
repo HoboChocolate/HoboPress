@@ -243,3 +243,22 @@ kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px;
   resize: vertical; margin-bottom: 8px; background: #fff;
 }
 .ai-box .hint { margin: 0; }
+
+/* ---------- publish to the family site ---------- */
+.publish-modal { width: 560px; }
+.publish-body { padding: 18px; overflow: auto; }
+.publish-body .field input[type=text], .publish-body .field input[type=date], .publish-body .field textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; resize: vertical;
+}
+.publish-again { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 0; margin: 0 0 14px; }
+.publish-again .check-row { margin-bottom: 10px; }
+.check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.publish-checks { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+.publish-checks p { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.publish-checks .check { display: flex; gap: 8px; }
+.publish-checks .check span { font-weight: 700; }
+.publish-checks .ok span { color: #1f5c3a; }
+.publish-checks .bad, .publish-checks .unknown { color: #7d1d17; }
+.publish-links { display: flex; gap: 8px; margin-top: 10px; }
+.publish-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.publish-actions .sub { flex: 1; margin: 0; }

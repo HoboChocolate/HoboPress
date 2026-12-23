@@ -2,7 +2,7 @@
 // when running in Electron, and plain browser downloads otherwise.
 import { validateProject } from './model.js'
 
-const desktop = () => (typeof window !== 'undefined' && window.hobo?.isDesktop ? window.hobo : null)
+export const desktop = () => (typeof window !== 'undefined' && window.hobo?.isDesktop ? window.hobo : null)
 
 const slug = (s) => (s || 'my-card').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-card'
 
