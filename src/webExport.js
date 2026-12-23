@@ -11,16 +11,25 @@ import { STEREO_CSS } from './stereo/webPlayer.js'
 
 const WEB_MAX = 1600
 
-// Google Fonts names and styles for the fonts HoboPress ships with.
-const WEB_FONTS = {
-  'Mountains of Christmas': 'Mountains+of+Christmas:wght@400;700',
-  'Great Vibes': 'Great+Vibes',
-  'Dancing Script': 'Dancing+Script:wght@400;700',
-  'Playfair Display': 'Playfair+Display:ital,wght@0,400;0,700;1,400;1,700',
-  Cinzel: 'Cinzel:wght@400;700',
-  Lato: 'Lato:ital,wght@0,400;0,700;1,400',
-  Merriweather: 'Merriweather:ital,wght@0,400;0,700;1,400',
-  Oswald: 'Oswald:wght@400;700',
+// The same font files the editor and the PDF use, carried inside the page.
+// Fonts fetched from elsewhere can be blocked, or be a slightly different
+// version, and then lines break in different places than they did here.
+const FONT_FILES = import.meta.glob(
+  [
+    '../node_modules/@fontsource/{mountains-of-christmas,dancing-script,cinzel,oswald}/files/*-latin-{400,700}-normal.woff2',
+    '../node_modules/@fontsource/great-vibes/files/*-latin-400-normal.woff2',
+    '../node_modules/@fontsource/{lato,merriweather}/files/*-latin-{400-normal,700-normal,400-italic}.woff2',
+    '../node_modules/@fontsource/playfair-display/files/*-latin-{400,700}-{normal,italic}.woff2',
+  ],
+  { eager: true, query: '?inline', import: 'default' },
+)
+
+function fontCss(families) {
+  return Object.entries(FONT_FILES).flatMap(([file, src]) => {
+    const [, slug, weight, style] = file.match(/([a-z-]+)-latin-(\d+)-(\w+)\.woff2$/)
+    const family = [...families].find((f) => f.toLowerCase().replaceAll(' ', '-') === slug)
+    return family ? `@font-face{ font-family:'${family}'; font-weight:${weight}; font-style:${style}; src:url(${src}) format('woff2'); }` : []
+  }).join('\n  ')
 }
 
 export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -95,10 +104,7 @@ export async function exportNewsletter(project, { title, dateLabel }) {
     }
     return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print' }))}</div></div>`
   })
-  // Google can reject a request whose families are out of order, and the page
-  // would quietly fall back to a plain font.
-  const families = [...fonts].sort((a, b) => a.localeCompare(b)).map((f) => WEB_FONTS[f]).filter(Boolean)
-  return { html: wrap({ title, dateLabel, size, sheets, families, stereo }), images }
+  return { html: wrap({ title, dateLabel, size, sheets, fonts: fontCss(fonts), stereo }), images }
 }
 
 // The 3D photo code, as an ordinary script. Only included when it is needed.
@@ -108,7 +114,7 @@ function stereoScript(stereo) {
   return `<script>\n(function () {\n'use strict';\n${plain(viewerSource)}\n${plain(playerSource)}\nstartStereoPhotos(${list});\n})();\n</script>`
 }
 
-function wrap({ title, dateLabel, size, sheets, families, stereo }) {
+function wrap({ title, dateLabel, size, sheets, fonts, stereo }) {
   const has3D = Object.keys(stereo).length > 0
   const t = escapeHtml(title)
   return `<!DOCTYPE html>
@@ -118,10 +124,10 @@ function wrap({ title, dateLabel, size, sheets, families, stereo }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t}</title>
 <meta name="robots" content="noindex, nofollow">
-${families.length ? `<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join('&amp;')}&amp;display=swap">` : ''}
 <style>
+  ${fonts}
+  /* Phones enlarge text they think is small, which would push the words out of their boxes. */
+  html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   *,*::before,*::after{ box-sizing:border-box; }
   body{ margin:0; padding:20px 12px 48px; background:#efeae1; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
   .bar{ max-width:${size.w}px; margin:0 auto 18px; color:#5a5147; display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; }
