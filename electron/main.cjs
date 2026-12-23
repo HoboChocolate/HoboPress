@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
 const path = require('path')
 const fs = require('fs/promises')
 const pub = require('./publish.cjs')
+const stereo = require('./stereo.cjs')
 
 const isDev = !app.isPackaged && process.env.HOBOPRESS_DEV === '1'
 let win
@@ -171,6 +172,60 @@ handle('publish:go', async ({ folder, date, title, body }) => {
 })
 
 handle('publish:open-site', () => shell.openExternal(`${pub.SITE_URL}/family/news`))
+
+// ---------- 3D photos ----------
+const studioPlaces = async () => {
+  const home = app.getPath('home')
+  return [
+    (await readSettings()).studioDir,
+    path.join(__dirname, '..', '..', 'stereogram-studio'), // beside HoboPress
+    path.join(home, 'Projects/apps/stereogram-studio'),
+    path.join(home, 'Python/stereogram-studio'),
+    path.join(home, 'stereogram-studio'),
+  ].filter(Boolean)
+}
+const PHOTOS = [{ name: 'Photos', extensions: ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'bmp', 'webp', 'JPG', 'JPEG', 'PNG'] }]
+const isPhoto = (p) => typeof p === 'string' && path.isAbsolute(p) && /\.(jpe?g|png|tiff?|bmp|webp)$/i.test(p)
+
+handle('stereo:status', async () => stereo.findStudio(await studioPlaces()))
+
+handle('stereo:choose-studio', async () => {
+  const res = await dialog.showOpenDialog(win, { title: 'Where is Stereogram Studio?', properties: ['openDirectory'] })
+  if (res.canceled || !res.filePaths[0]) return null
+  const problem = await stereo.studioProblem(res.filePaths[0])
+  if (problem) throw new Error(problem)
+  await fs.writeFile(settingsFile(), JSON.stringify({ ...(await readSettings()), studioDir: res.filePaths[0] }, null, 2))
+  return { dir: res.filePaths[0], problem: null }
+})
+
+handle('stereo:choose-photos', async () => {
+  const last = (await readSettings()).stereoFolder
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Choose the left and right photos (hold Ctrl to pick both)',
+    buttonLabel: 'Use these',
+    defaultPath: last,
+    filters: PHOTOS,
+    properties: ['openFile', 'multiSelections'],
+  })
+  if (res.canceled || !res.filePaths.length) return null
+  await fs.writeFile(settingsFile(), JSON.stringify({ ...(await readSettings()), stereoFolder: path.dirname(res.filePaths[0]) }, null, 2))
+  return { photos: res.filePaths }
+})
+
+let stereoJob
+handle('stereo:make', async ({ photos, first }) => {
+  if (!Array.isArray(photos) || !photos.length || photos.length > 2 || !photos.every(isPhoto)) throw new Error('Choose two photos, or one finished side-by-side card.')
+  const { dir, problem } = await stereo.findStudio(await studioPlaces())
+  if (problem) throw new Error(problem)
+  stereoJob?.cancel()
+  const job = (stereoJob = stereo.makeStereo({ dir, photos, first: first === 'left' || first === 'right' ? first : null, onStep: (s) => win.webContents.send('stereo:step', s) }))
+  try {
+    return await job.result
+  } finally {
+    if (stereoJob === job) stereoJob = null
+  }
+})
+ipcMain.handle('stereo:cancel', () => stereoJob?.cancel())
 
 app.whenReady().then(() => {
   createWindow()

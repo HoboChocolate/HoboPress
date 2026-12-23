@@ -75,7 +75,7 @@ function ElementBody({ el, mode, editing, onTextInput }) {
         )
       }
       return (
-        <div style={frame}>
+        <div style={frame} data-3d={el.stereo && mode === 'print' ? el.id : undefined}>
           <img
             src={el.src}
             alt=""

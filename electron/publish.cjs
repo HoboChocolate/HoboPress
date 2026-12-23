@@ -14,7 +14,7 @@ const BRANCH = 'main'
 const MAX_FILE = 25 * 1024 * 1024
 
 const FOLDER_OK = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/
-const IMAGE_OK = /^photo-\d+\.(jpg|png|gif|webp|svg)$/
+const IMAGE_OK = /^photo-\d+(-3d-(left|right|depthLeft|depthRight))?\.(jpg|png|gif|webp|svg)$/
 
 const exists = (p) => fs.access(p).then(() => true, () => false)
 const familyDir = (site) => path.join(site, 'public', 'family')

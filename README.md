@@ -13,6 +13,8 @@ same app can later run on a website.
 - **Drag and drop photos** from your computer onto the card. Drop a photo on a
   frame to fill it, or anywhere else to add a new one. Zoom and slide a photo
   inside its frame, round the corners, add a border.
+- **3D photos** from a left and right photo of the same scene. See
+  [3D photos](#3d-photos).
 - **Text** in six festive fonts (bundled, works offline), with size, color,
   alignment, shadow and line spacing.
 - **Stickers**: snowflakes, stars, trees, ornaments, gifts, holly, a snowman
@@ -39,6 +41,27 @@ same app can later run on a website.
     ready for AI-written stories (see `src/ai/articles.js`).
   - Print preview, print and Save as PDF, one page per letter sheet, with
     odd/even page printing for printers without double-sided printing.
+
+## 3D photos
+
+Press **👓 Make a 3D photo** and choose the left and right photos, in any order,
+or one finished side-by-side card. HoboPress lines them up, works out which is
+which, and measures how far away everything is. Then you can look around in the
+picture, see it through red/cyan glasses, or free-view it side by side.
+
+- **On paper** it prints as red/cyan (color or black & white), a side-by-side
+  stereo card, or a flat photo.
+- **On the family site** it is a live picture. It drifts gently on the page, and
+  opens large so people can look around in it with a mouse or finger.
+
+The measuring is done by [Stereogram Studio](https://github.com/HoboChocolate/stereogram-studio),
+which has to be on the same computer and to have been started once by itself.
+HoboPress looks for it next to its own folder first.
+
+How it fits together: `electron/stereo.cjs` runs Stereogram Studio, which leaves
+two photos and two depth pictures. `src/stereo/viewer.js` draws every view from
+those on the graphics card. The same file is used in the app, for printing, and
+in the published page (with `src/stereo/webPlayer.js`).
 
 ## Publish to the family site
 

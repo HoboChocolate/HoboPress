@@ -5,6 +5,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import PageView from './components/PageView.jsx'
 import { FORMATS } from './model.js'
+import viewerSource from './stereo/viewer.js?raw'
+import playerSource from './stereo/webPlayer.js?raw'
+import { STEREO_CSS } from './stereo/webPlayer.js'
 
 const WEB_MAX = 1600
 
@@ -54,11 +57,29 @@ async function shrink(src) {
 export async function exportNewsletter(project, { title, dateLabel }) {
   const size = FORMATS[project.format].page
   const names = new Map() // original photo -> file name
+  const stereo = {} // 3D photos on these pages, by element
   const images = []
   for (const el of project.pages.flatMap((p) => p.elements)) {
-    if (el.type !== 'image' || !el.src || names.has(el.src)) continue
+    if (el.type !== 'image' || !el.src) continue
+    if (el.stereo) {
+      const s = el.stereo
+      if (!names.has(s.left)) {
+        const n = String(images.filter((i) => !/right|depth/.test(i.name)).length + 1).padStart(2, '0')
+        for (const part of ['left', 'right', 'depthLeft', 'depthRight']) {
+          // Saved untouched: squeezing a depth picture would put dents in it.
+          const { type, base64 } = split(s[part])
+          const name = `photo-${n}-3d-${part}.${EXT[type]}`
+          names.set(s[part], name)
+          images.push({ name, base64 })
+        }
+      }
+      const file = (part) => `img/${names.get(s[part])}`
+      stereo[el.id] = { left: file('left'), right: file('right'), depthLeft: file('depthLeft'), depthRight: file('depthRight'), lo: s.lo, hi: s.hi, pivot: s.pivot, view: s.view }
+      continue
+    }
+    if (names.has(el.src)) continue
     const { type, base64 } = split(await shrink(el.src))
-    const name = `photo-${String(images.length + 1).padStart(2, '0')}.${EXT[type] || 'jpg'}`
+    const name = `photo-${String(images.filter((i) => !/right|depth/.test(i.name)).length + 1).padStart(2, '0')}.${EXT[type] || 'jpg'}`
     names.set(el.src, name)
     images.push({ name, base64 })
   }
@@ -69,7 +90,7 @@ export async function exportNewsletter(project, { title, dateLabel }) {
       ...page,
       elements: page.elements.map((el) => {
         if (el.type === 'text') fonts.add(el.fontFamily)
-        return el.type === 'image' && el.src ? { ...el, src: `img/${names.get(el.src)}` } : el
+        return el.type === 'image' && el.src ? { ...el, src: `img/${names.get(el.stereo ? el.stereo.left : el.src)}` } : el
       }),
     }
     return `<div class="sheet"><div class="sheet-inner">${renderToStaticMarkup(createElement(PageView, { page: web, size, mode: 'print' }))}</div></div>`
@@ -77,10 +98,18 @@ export async function exportNewsletter(project, { title, dateLabel }) {
   // Google can reject a request whose families are out of order, and the page
   // would quietly fall back to a plain font.
   const families = [...fonts].sort((a, b) => a.localeCompare(b)).map((f) => WEB_FONTS[f]).filter(Boolean)
-  return { html: wrap({ title, dateLabel, size, sheets, families }), images }
+  return { html: wrap({ title, dateLabel, size, sheets, families, stereo }), images }
 }
 
-function wrap({ title, dateLabel, size, sheets, families }) {
+// The 3D photo code, as an ordinary script. Only included when it is needed.
+function stereoScript(stereo) {
+  const plain = (src) => src.replace(/^export /gm, '')
+  const list = JSON.stringify(stereo).replace(/</g, '\\u003c')
+  return `<script>\n(function () {\n'use strict';\n${plain(viewerSource)}\n${plain(playerSource)}\nstartStereoPhotos(${list});\n})();\n</script>`
+}
+
+function wrap({ title, dateLabel, size, sheets, families, stereo }) {
+  const has3D = Object.keys(stereo).length > 0
   const t = escapeHtml(title)
   return `<!DOCTYPE html>
 <html lang="en">
@@ -113,7 +142,7 @@ ${families.length ? `<link rel="preconnect" href="https://fonts.googleapis.com">
     .sheet-inner{ transform:none !important; box-shadow:none; }
     *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
     @page{ size:${size.w / 96}in ${size.h / 96}in; margin:0; }
-  }
+  }${has3D ? STEREO_CSS : ''}
 </style>
 </head>
 <body>
@@ -144,6 +173,7 @@ ${sheets.join('\n')}
   fit();
 })();
 </script>
+${has3D ? stereoScript(stereo) : ''}
 </body>
 </html>
 `

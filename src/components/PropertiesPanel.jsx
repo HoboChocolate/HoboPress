@@ -54,7 +54,7 @@ const ROLES = [
   ['caption', 'Photo caption'],
 ]
 
-export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEditText, onFitText, ai, pageTools }) {
+export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEdit3D, onEditText, onFitText, ai, pageTools }) {
   if (!selected) {
     const bg = page.background
     const setBg = (patch, record = true) => onChangePage({ background: { ...bg, ...patch } }, record)
@@ -177,6 +177,7 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
 
       {el.type === 'image' && (
         <>
+          {el.stereo && onEdit3D && <button className="btn primary block" onClick={onEdit3D}>👓 3D settings</button>}
           <button className="btn block" onClick={onReplacePhoto}>{el.src ? '↻ Replace photo' : '+ Choose photo'}</button>
           {el.src && (
             <>
@@ -188,7 +189,7 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
           <Slider label="Round corners" value={el.radius || 0} min={0} max={50} onChange={(v, r) => set({ radius: v }, r)} onCheckpoint={onCheckpoint} suffix="%" />
           <Slider label="Border" value={el.borderWidth || 0} min={0} max={30} onChange={(v, r) => set({ borderWidth: v }, r)} onCheckpoint={onCheckpoint} suffix="px" />
           {el.borderWidth > 0 && <ColorField label="Border color" value={el.borderColor} onChange={(c, r) => set({ borderColor: c }, r)} onCheckpoint={onCheckpoint} />}
-          {el.src && <button className="btn block ghost" onClick={() => set({ src: null })}>Remove photo, keep frame</button>}
+          {el.src && <button className="btn block ghost" onClick={() => set({ src: null, stereo: undefined })}>Remove photo, keep frame</button>}
         </>
       )}
 

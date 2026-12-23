@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('hobo', {
   isDesktop: true,
@@ -13,6 +13,17 @@ contextBridge.exposeInMainWorld('hobo', {
     return () => ipcRenderer.removeListener('app:save-then-close', cb)
   },
   closeNow: () => ipcRenderer.invoke('app:close-now'),
+  stereoStatus: () => ipcRenderer.invoke('stereo:status'),
+  stereoChooseStudio: () => ipcRenderer.invoke('stereo:choose-studio'),
+  stereoChoosePhotos: () => ipcRenderer.invoke('stereo:choose-photos'),
+  stereoMake: (args) => ipcRenderer.invoke('stereo:make', args),
+  stereoCancel: () => ipcRenderer.invoke('stereo:cancel'),
+  onStereoStep: (fn) => {
+    const cb = (_e, step) => fn(step)
+    ipcRenderer.on('stereo:step', cb)
+    return () => ipcRenderer.removeListener('stereo:step', cb)
+  },
+  pathOf: (file) => webUtils.getPathForFile(file),
   publishStatus: () => ipcRenderer.invoke('publish:status'),
   publishChooseSite: () => ipcRenderer.invoke('publish:choose-site'),
   publishPreview: (args) => ipcRenderer.invoke('publish:preview', args),

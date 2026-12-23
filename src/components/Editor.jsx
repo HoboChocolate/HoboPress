@@ -5,6 +5,7 @@ import LeftPanel from './LeftPanel.jsx'
 import PropertiesPanel from './PropertiesPanel.jsx'
 import PrintPreview from './PrintPreview.jsx'
 import PublishDialog from './PublishDialog.jsx'
+import StereoDialog from './StereoDialog.jsx'
 import useHistory from '../useHistory.js'
 import { FORMATS, clonePage, imageEl, nounFor, renumberPages, shapeEl, stickerEl, textEl, uid } from '../model.js'
 import { THEMES, layoutPage } from '../newsletterTemplates.js'
@@ -35,6 +36,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const [dirty, setDirty] = useState(false)
   const [showPrint, setShowPrint] = useState(false)
   const [showPublish, setShowPublish] = useState(false)
+  const [stereoFor, setStereoFor] = useState(null) // 'new', or the id of the 3D photo being changed
   // Which website issue this newsletter became. Kept apart from the pages so
   // Undo can't forget it; saved into the file with everything else.
   const [published, setPublished] = useState(initial.published || null)
@@ -282,7 +284,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const placePhoto = (photo, pt) => {
     const target = pt && imageAt(pt)
     if (target) {
-      updateEl(target.id, { src: photo.src, zoom: 1, panX: 50, panY: 50 })
+      updateEl(target.id, { src: photo.src, stereo: photo.stereo, zoom: 1, panX: 50, panY: 50 })
       setSelectedId(target.id)
       return
     }
@@ -291,16 +293,16 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     const w = Math.min(maxW, size.h * 0.6 * ratio)
     const hh = w / ratio
     const c = pt || { x: size.w / 2, y: size.h / 2 }
-    addElement(imageEl({ src: photo.src, x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2), w: Math.round(w), h: Math.round(hh) }))
+    addElement(imageEl({ src: photo.src, stereo: photo.stereo, x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2), w: Math.round(w), h: Math.round(hh) }))
   }
 
   const addPhotoToSelectionOrPage = (photo) => {
     if (selected?.type === 'image') {
-      updateEl(selected.id, { src: photo.src, zoom: 1, panX: 50, panY: 50 })
+      updateEl(selected.id, { src: photo.src, stereo: photo.stereo, zoom: 1, panX: 50, panY: 50 })
     } else {
       const empty = page.elements.find((e) => e.type === 'image' && !e.src)
       if (empty) {
-        updateEl(empty.id, { src: photo.src })
+        updateEl(empty.id, { src: photo.src, stereo: photo.stereo })
         setSelectedId(empty.id)
       } else placePhoto(photo, null)
     }
@@ -333,7 +335,20 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     const files = await pickImages()
     if (!files?.length) return
     const [p] = await importFiles(files)
-    if (p) updateEl(el.id, { src: p.src, zoom: 1, panX: 50, panY: 50 })
+    if (p) updateEl(el.id, { src: p.src, stereo: undefined, zoom: 1, panX: 50, panY: 50 })
+  }
+
+  const done3D = ({ src, w, h: tall, stereo }) => {
+    const old = stereoFor !== 'new' && project.pages.flatMap((pg) => pg.elements).find((e) => e.id === stereoFor)
+    const photo = { src, stereo, w, h: tall }
+    if (old) {
+      updateEl(old.id, { src, stereo })
+      setPhotos((p) => p.map((x) => (x.src === old.src ? photo : x)))
+    } else {
+      setPhotos((p) => [photo, ...p])
+      addPhotoToSelectionOrPage(photo)
+    }
+    setStereoFor(null)
   }
 
   // ---------- adding things ----------
@@ -439,7 +454,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   // ---------- keyboard ----------
   useEffect(() => {
     const onKey = (e) => {
-      if (showPrint || showPublish) return
+      if (showPrint || showPublish || stereoFor) return
       const tag = e.target.tagName
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable
       const mod = e.ctrlKey || e.metaKey
@@ -488,7 +503,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showPrint, showPublish, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
+  }, [showPrint, showPublish, stereoFor, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
 
   useEffect(() => {
     const warn = (e) => {
@@ -555,6 +570,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
             }
           }}
           onUsePhoto={addPhotoToSelectionOrPage}
+          onAdd3D={desktop() ? () => { endEdit(); setStereoFor('new') } : null}
           onAddText={addText}
           onAddArticle={addArticle}
           onAddShape={addShape}
@@ -652,6 +668,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
           onDuplicate={duplicateSelected}
           onArrange={arrange}
           onReplacePhoto={() => selected && replacePhoto(selected)}
+          onEdit3D={desktop() ? () => selected?.stereo && setStereoFor(selected.id) : null}
           onEditText={() => selected && setEditingId(selected.id)}
           onFitText={() => selected && fitTextBox(selected)}
           ai={{ available: aiWritingAvailable(), busy: drafting, write: () => selected && writeArticle(selected) }}
@@ -660,6 +677,13 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       </div>
 
       {showPrint && <PrintPreview project={project} onClose={() => setShowPrint(false)} notify={notify} />}
+      {stereoFor && (
+        <StereoDialog
+          initial={stereoFor === 'new' ? null : project.pages.flatMap((pg) => pg.elements).find((e) => e.id === stereoFor)?.stereo}
+          onClose={() => setStereoFor(null)}
+          onDone={done3D}
+        />
+      )}
       {showPublish && (
         <PublishDialog
           project={project}
@@ -736,7 +760,7 @@ function collectPhotos(project) {
     p.elements.forEach((e) => {
       if (e.type === 'image' && e.src && !seen.has(e.src)) {
         seen.add(e.src)
-        out.push({ src: e.src, w: e.w, h: e.h })
+        out.push({ src: e.src, stereo: e.stereo, w: e.w, h: e.h })
       }
     }),
   )

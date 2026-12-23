@@ -32,7 +32,7 @@ const SHAPES = [
   { id: 'circle', label: 'Circle', preset: { shape: 'ellipse', w: 160, h: 160, opacity: 0.25 } },
 ]
 
-export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onAddArticle, onAddShape, onAddSticker, onAddFrame, kind = 'card', theme, pageSize, onAddPage }) {
+export default function LeftPanel({ photos, onAdd3D, onImport, onUsePhoto, onAddText, onAddArticle, onAddShape, onAddSticker, onAddFrame, kind = 'card', theme, pageSize, onAddPage }) {
   const [tab, setTab] = useState('photos')
   const isNews = kind === 'newsletter'
   const presets = isNews ? newsletterPresets(theme) : TEXT_PRESETS
@@ -59,6 +59,7 @@ export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onA
         {tab === 'photos' && (
           <>
             <button className="btn primary block" onClick={onImport}>+ Add photos</button>
+            {onAdd3D && <button className="btn block" onClick={onAdd3D}>👓 Make a 3D photo</button>}
             <p className="hint">Or drag photos from your computer straight onto the {kind}. Drop one on a frame to fill it.</p>
             <div className="row-2">
               <button className="btn block" onClick={() => onAddFrame(false)}>▭ Square frame</button>
@@ -69,7 +70,7 @@ export default function LeftPanel({ photos, onImport, onUsePhoto, onAddText, onA
               {photos.map((p, i) => (
                 <button
                   key={i}
-                  className="photo-thumb"
+                  className={`photo-thumb ${p.stereo ? 'is-3d' : ''}`}
                   draggable
                   onDragStart={(e) => e.dataTransfer.setData('application/x-hobo-photo', String(i))}
                   onClick={() => onUsePhoto(p)}
