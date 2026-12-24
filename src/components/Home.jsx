@@ -43,7 +43,7 @@ export default function Home({ onTemplate, onOpen, resume, onResume }) {
         {resume && (
           <button className="action-card" onClick={onResume}>
             <span className="big">↺</span>
-            <b>Continue “{resume.project.title}”</b>
+            <b>Continue “{resume.title}”</b>
             <small>Last worked on {new Date(resume.at).toLocaleString()}</small>
           </button>
         )}

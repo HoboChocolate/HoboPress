@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Home from './components/Home.jsx'
 import Editor from './components/Editor.jsx'
 import { fromTemplate } from './templates.js'
-import { loadAutosave, openProject } from './storage.js'
+import { autosaveInfo, loadAutosave } from './autosave.js'
+import { openProject } from './storage.js'
 
 export default function App() {
   const [doc, setDoc] = useState(null) // { project, filePath, key }
@@ -24,7 +25,26 @@ export default function App() {
     }
   }
 
-  const resume = doc ? null : loadAutosave()
+  // Look for autosaved work each time the home screen opens.
+  const [resume, setResume] = useState(null) // { at, title }
+  const atHome = !doc
+  useEffect(() => {
+    if (!atHome) return
+    let gone = false
+    autosaveInfo().then((info) => gone || setResume(info))
+    return () => {
+      gone = true
+    }
+  }, [atHome])
+
+  const onResume = async () => {
+    try {
+      const project = await loadAutosave()
+      if (project) setDoc({ project, filePath: null, key: Date.now() })
+    } catch (err) {
+      notify(`Could not open the autosaved work: ${err.message}`)
+    }
+  }
 
   return (
     <>
@@ -35,7 +55,7 @@ export default function App() {
           onTemplate={(id) => setDoc({ project: fromTemplate(id), filePath: null, key: Date.now() })}
           onOpen={open}
           resume={resume}
-          onResume={() => setDoc({ project: resume.project, filePath: null, key: Date.now() })}
+          onResume={onResume}
         />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}

@@ -31,7 +31,9 @@ same app can later run on a website.
   Undo/redo, duplicate, layers.
 - **Print preview**, print, and **Save as PDF**, with layouts for 5 x 7 card
   stock, two cards per letter sheet (with cut marks), or a folded letter sheet.
-- Save and open your cards as `.hobo` files. Your work is also autosaved.
+- Save and open your cards as `.hobo` files. Your work is also
+  autosaved on this computer, however many photos it has. After a crash, pick
+  **Continue** on the home screen. If autosave ever can't work, HoboPress says so.
 - **Family newsletter maker** (letter size, 8.5 x 11 in)
   - 4 starters: Family Update (2 pages), Holiday Letter, Year in Pictures,
     and a blank newsletter
@@ -173,6 +175,7 @@ src/        the app (React)
   templates.js    starter designs
   stickers.jsx    sticker artwork
   richText.js     words with their own font, size and color
+  autosave.js     keeps the latest work, with photos stored once
   warp.js         bends words and draws ribbons
   components/     Home, Editor, panels, print preview
 ```

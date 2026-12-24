@@ -15,7 +15,8 @@ import { colorsIn } from '../colors.js'
 import { baseStyle, fullRuns, styleAll, summarize } from '../richText.js'
 import { isWarped } from '../warp.js'
 import { fitWarp, loadWarp, useWarpReady, warpShape } from '../warpStore.js'
-import { autosave, desktop, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
+import { autosave } from '../autosave.js'
+import { desktop, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
 
 const MIN = 16
 const SNAP = 6
@@ -178,10 +179,32 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   )
 
   // Autosave a moment after changes, so a crash or closed window loses little.
+  // Just looking at a design changes nothing, so it leaves earlier work alone.
+  const seen = useRef({ project, published })
+  const waiting = useRef(null) // work that is not autosaved yet
+  const autosaveFailed = useRef(false)
+  const autosaveNow = useCallback(() => {
+    const work = waiting.current
+    if (!work) return
+    waiting.current = null
+    autosave(work).then(
+      () => (autosaveFailed.current = false),
+      (err) => {
+        console.error('Autosave failed', err)
+        // Say it once, not after every change.
+        if (!autosaveFailed.current) notify('Autosave is not working right now. Press Save to keep your work in a file.')
+        autosaveFailed.current = true
+      },
+    )
+  }, [notify])
   useEffect(() => {
-    const t = setTimeout(() => autosave(withIssue(project, published)), 800)
+    if (project === seen.current.project && published === seen.current.published) return
+    seen.current = { project, published }
+    waiting.current = withIssue(project, published)
+    const t = setTimeout(autosaveNow, 800)
     return () => clearTimeout(t)
-  }, [project, published])
+  }, [project, published, autosaveNow])
+  useEffect(() => autosaveNow, [autosaveNow]) // going home: don't wait
 
   // ---------- zoom to fit ----------
   useLayoutEffect(() => {
@@ -548,6 +571,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
 
   useEffect(() => {
     const warn = (e) => {
+      autosaveNow()
       if (dirty) {
         e.preventDefault()
         e.returnValue = ''
@@ -555,7 +579,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [dirty, autosaveNow])
 
   // "Save" was picked in the "Save before closing?" question. If saving is
   // cancelled or fails, the window stays open.
