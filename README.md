@@ -15,8 +15,14 @@ same app can later run on a website.
   inside its frame, round the corners, add a border.
 - **3D photos** from a left and right photo of the same scene. See
   [3D photos](#3d-photos).
-- **Text** in six festive fonts (bundled, works offline), with size, color,
-  alignment, shadow and line spacing.
+- **Text** in eight fonts (bundled, works offline). Double-click to type, then
+  drag across any words to give just those a different font, size, color,
+  highlight, bold, italic, underline or cross-out. The whole box can have a
+  shadow, an outline, and its own letter and line spacing.
+- **Bent words and ribbons**: arcs, circles, waves, bulges and more, with a
+  slider for how much, and three kinds of ribbon to put behind the words.
+- **Colors**: 50 ready-made colors, the ones you already used, a full color
+  picker, color codes, and copying a color from anywhere on the screen.
 - **Stickers**: snowflakes, stars, trees, ornaments, gifts, holly, a snowman
   and more, in any color.
 - **Backgrounds**: any color with snowfall, polka dot, stripe, plaid or star
@@ -137,6 +143,8 @@ folder yourself, it skips the update and opens what you have.
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Delete | Remove the selected item |
 | Ctrl+D | Duplicate |
+| Ctrl+B / Ctrl+I / Ctrl+U | Bold / italic / underline, while typing |
+| Esc | Finish typing |
 | Arrow keys | Nudge (Shift for bigger steps) |
 | Alt while dragging | Turn off snapping |
 | Ctrl+S | Save (Ctrl+Shift+S to save as) |
@@ -164,6 +172,8 @@ src/        the app (React)
   model.js        card formats, element types
   templates.js    starter designs
   stickers.jsx    sticker artwork
+  richText.js     words with their own font, size and color
+  warp.js         bends words and draws ribbons
   components/     Home, Editor, panels, print preview
 ```
 

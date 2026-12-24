@@ -103,6 +103,14 @@ export function textEl(props) {
     lineHeight: 1.2,
     shadow: false,
     columns: 1,
+    underline: false,
+    strike: false,
+    highlight: '', // color behind the words, '' for none
+    spacing: 0, // extra pixels between letters
+    outlineWidth: 0,
+    outlineColor: '#ffffff',
+    // runs: pieces with their own font, size or color (see richText.js)
+    // warp: { kind, bend, ribbon, ribbonColor } bends the words (see warp.js)
     // role: '' | 'masthead' | 'headline' | 'article' | 'caption'.
     // Articles also carry `notes` (Randolph's short brief) and an `articleId`
     // shared with their headline, ready for AI-written articles later.

@@ -5,6 +5,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import PageView from './components/PageView.jsx'
 import { FORMATS } from './model.js'
+import { fontsIn } from './richText.js'
+import { isWarped } from './warp.js'
+import { loadWarp } from './warpStore.js'
 import viewerSource from './stereo/viewer.js?raw'
 import playerSource from './stereo/webPlayer.js?raw'
 import { STEREO_CSS } from './stereo/webPlayer.js'
@@ -69,6 +72,7 @@ async function shrink(src) {
 
 export async function exportNewsletter(project, { title, dateLabel }) {
   const size = FORMATS[project.format].page
+  if (project.pages.some((p) => p.elements.some(isWarped))) await loadWarp()
   const names = new Map() // original photo -> file name
   const stereo = {} // 3D photos on these pages, by element
   const images = []
@@ -102,7 +106,8 @@ export async function exportNewsletter(project, { title, dateLabel }) {
     const web = {
       ...page,
       elements: page.elements.map((el) => {
-        if (el.type === 'text') fonts.add(el.fontFamily)
+        // Bent words are drawings, so they need no font.
+        if (el.type === 'text' && !isWarped(el)) fontsIn(el).forEach((f) => fonts.add(f))
         return el.type === 'image' && el.src ? { ...el, src: `img/${names.get(el.stereo ? el.stereo.left : el.src)}` } : el
       }),
     }
