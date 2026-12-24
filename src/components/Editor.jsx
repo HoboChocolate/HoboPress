@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import PageView from './PageView.jsx'
 import Scaled from './Scaled.jsx'
 import LeftPanel from './LeftPanel.jsx'
@@ -11,6 +11,10 @@ import { FORMATS, clonePage, imageEl, nounFor, renumberPages, shapeEl, stickerEl
 import { THEMES, layoutPage } from '../newsletterTemplates.js'
 import { aiWritingAvailable, draftArticle, wordsThatFit } from '../ai/articles.js'
 import { STICKERS } from '../stickers.jsx'
+import { colorsIn } from '../colors.js'
+import { baseStyle, fullRuns, styleAll, summarize } from '../richText.js'
+import { isWarped } from '../warp.js'
+import { fitWarp, loadWarp, useWarpReady, warpShape } from '../warpStore.js'
 import { autosave, desktop, imageFileToDataUrl, openProject, pickImages, saveProject } from '../storage.js'
 
 const MIN = 16
@@ -44,17 +48,16 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const pageRef = useRef(null)
   const drag = useRef(null)
 
-  // Text typed into a box is kept here until editing ends, then saved as one undo step.
-  const pendingText = useRef(null)
+  // Typing goes straight into the project, and counts as one step to undo.
+  const words = useRef(null) // the box being typed in: { apply(style), focus() }
+  const typedIn = useRef(null)
+  const [wordStyle, setWordStyle] = useState(null) // { style, mixed, count } of the selected words
   const endEdit = () => {
-    const p = pendingText.current
-    pendingText.current = null
-    if (p) {
-      const cur = h.current().pages.flatMap((pg) => pg.elements).find((x) => x.id === p.id)
-      if (cur && cur.text !== p.text) updateEl(p.id, { text: p.text })
-    }
+    typedIn.current = null
     setEditingId(null)
+    setWordStyle(null)
   }
+  useWarpReady() // opens the fonts for bending in the background
 
   const format = FORMATS[project.format]
   const size = format.page
@@ -64,6 +67,11 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   const curIdx = Math.min(pageIdx, project.pages.length - 1)
   const page = project.pages[curIdx]
   const selected = page.elements.find((e) => e.id === selectedId) || null
+  // Picking, adding or deleting anything else ends typing.
+  const typingElsewhere = editingId && editingId !== selected?.id
+  useEffect(() => {
+    if (typingElsewhere) endEdit()
+  }, [typingElsewhere])
 
   // ---------- project updates ----------
   const updatePage = useCallback(
@@ -111,6 +119,29 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       updatePage((pg) => ({ ...pg, elements: pg.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }), record),
     [updatePage],
   )
+
+  // Changes to a text box. Bent words also get a box that fits their new shape.
+  const updateText = (id, patch, record = true) =>
+    updatePage((pg) => ({ ...pg, elements: pg.elements.map((e) => (e.id === id ? { ...e, ...fitWarp(e, patch, size) } : e)) }), record)
+  const onTyped = (patch) => {
+    if (typedIn.current !== editingId) h.checkpoint()
+    typedIn.current = editingId
+    updateText(editingId, patch, false)
+  }
+  // Fonts, sizes, colors: for the selected words while typing, else the whole box.
+  const styleText = (patch, record = true) => {
+    if (editingId) {
+      words.current?.apply(patch)
+      if (document.activeElement?.tagName === 'SELECT') words.current?.focus()
+    } else if (selected) updateText(selected.id, styleAll(selected, patch), record)
+  }
+  const setWarp = (patch, record = true) => {
+    if (!selected) return
+    loadWarp().then(
+      () => updateText(selected.id, { warp: patch && { kind: 'straight', bend: 0, ribbon: 'none', ...selected.warp, ...patch } }, record),
+      () => notify('Could not open the fonts for bending words. Please try again.'),
+    )
+  }
 
   const addElement = useCallback(
     (el) => {
@@ -207,7 +238,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       const local = rot(dx, dy, -el.rotation)
       let w = Math.max(MIN, el.w + sx * local.x)
       let hgt = Math.max(MIN, el.h + sy * local.y)
-      const keepAspect = sx && sy && (el.type === 'sticker' || el.type === 'image') ? !e.shiftKey : sx && sy && e.shiftKey
+      const keepAspect = sx && sy && (el.type === 'sticker' || el.type === 'image' || isWarped(el)) ? !e.shiftKey : sx && sy && e.shiftKey
       if (keepAspect) {
         const ratio = el.w / el.h
         if (w / hgt > ratio) hgt = w / ratio
@@ -352,10 +383,19 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
   }
 
   // ---------- adding things ----------
-  const addText = (preset) => {
+  const addText = async (preset) => {
+    if (preset.warp) {
+      try {
+        await loadWarp()
+      } catch {
+        return notify('Could not open the fonts for bending words. Please try again.')
+      }
+    }
     const w = Math.min(size.w - 40, preset.w || 360)
     const hh = preset.h || Math.round(preset.fontSize * 1.6)
-    addElement(textEl({ ...preset, w, h: hh, x: Math.round((size.w - w) / 2), y: Math.round((size.h - hh) / 2) }))
+    const { warp, ...plain } = preset
+    const el = textEl({ ...plain, w, h: hh, x: Math.round((size.w - w) / 2), y: Math.round((size.h - hh) / 2) })
+    addElement(warp ? { ...el, ...fitWarp(el, { warp }, size) } : el)
   }
   // A headline with its story box underneath, linked for AI writing later.
   const addArticle = () => {
@@ -406,7 +446,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       const res = await draftArticle({ notes: el.notes || '', headline: headline?.text || '', words: wordsThatFit(el) })
       updatePage((pg) => ({
         ...pg,
-        elements: pg.elements.map((e) => (e.id === el.id ? { ...e, text: res.text } : headline && res.headline && e.id === headline.id ? { ...e, text: res.headline } : e)),
+        elements: pg.elements.map((e) => (e.id === el.id ? { ...e, ...fitWarp(e, { text: res.text, runs: undefined }, size) } : headline && res.headline && e.id === headline.id ? { ...e, ...fitWarp(e, { text: res.headline, runs: undefined }, size) } : e)),
       }))
     } catch (err) {
       notify(err.message)
@@ -465,10 +505,11 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
       }
       if (mod && e.key.toLowerCase() === 'p') {
         e.preventDefault()
+        setSelectedId(null)
         setShowPrint(true)
         return
       }
-      if (typing) return
+      if (typing || editingId) return
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         if (e.shiftKey) h.redo()
@@ -503,7 +544,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showPrint, showPublish, stereoFor, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
+  }, [showPrint, showPublish, stereoFor, editingId, selected, selectedId, h, doSave, duplicateSelected, deleteSelected, updateEl, project.pages.length])
 
   useEffect(() => {
     const warn = (e) => {
@@ -531,6 +572,8 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
     onHome()
   }
 
+  const usedColors = useMemo(() => colorsIn(project), [project])
+
   // ---------- render ----------
   return (
     <div className="editor">
@@ -545,8 +588,8 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
         />
         <span className="format-badge">{format.short}{multi ? `, ${project.pages.length} page${project.pages.length > 1 ? 's' : ''}` : ''}</span>
         <div className="spacer" />
-        <button className="btn ghost" onClick={h.undo} disabled={!h.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
-        <button className="btn ghost" onClick={h.redo} disabled={!h.canRedo} title="Redo (Ctrl+Y)">↷ Redo</button>
+        <button className="btn ghost" onClick={() => { endEdit(); h.undo() }} disabled={!h.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button className="btn ghost" onClick={() => { endEdit(); h.redo() }} disabled={!h.canRedo} title="Redo (Ctrl+Y)">↷ Redo</button>
         <button className="btn ghost" onClick={doOpen} title="Open a saved project">Open</button>
         <button className="btn" onClick={() => doSave(false)} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
         <button className="btn primary" onClick={() => { endEdit(); setSelectedId(null); setShowPrint(true) }} title="Print preview (Ctrl+P)">
@@ -608,10 +651,7 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
                     if (el.type === 'text') setEditingId(el.id)
                     if (el.type === 'image') replacePhoto(el)
                   }}
-                  onTextInput={(id, text, done) => {
-                    pendingText.current = { id, text }
-                    if (done) endEdit()
-                  }}
+                  text={{ control: words, onChange: onTyped, onSelect: setWordStyle, onDone: endEdit }}
                 >
                   {guides.map((g, i) =>
                     g.v !== undefined ? (
@@ -669,6 +709,21 @@ export default function Editor({ initial, initialPath, onHome, notify }) {
           onArrange={arrange}
           onReplacePhoto={() => selected && replacePhoto(selected)}
           onEdit3D={desktop() ? () => selected?.stereo && setStereoFor(selected.id) : null}
+          usedColors={usedColors}
+          words={
+            selected?.type === 'text'
+              ? {
+                  typing: editingId === selected.id,
+                  count: 0,
+                  missing: isWarped(selected) ? warpShape(selected)?.missing : [],
+                  ...((editingId && wordStyle) || summarize(fullRuns(selected), baseStyle(selected))),
+                  // Sizes of a whole box are set by its main size; the rest follow.
+                  set: styleText,
+                  setBox: (patch, record) => updateText(selected.id, patch, record),
+                  setWarp,
+                }
+              : null
+          }
           onEditText={() => selected && setEditingId(selected.id)}
           onFitText={() => selected && fitTextBox(selected)}
           ai={{ available: aiWritingAvailable(), busy: drafting, write: () => selected && writeArticle(selected) }}

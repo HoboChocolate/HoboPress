@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { STICKERS, StickerSvg } from '../stickers.jsx'
 import { PAGE_LAYOUTS, layoutPage } from '../newsletterTemplates.js'
+import { textEl } from '../model.js'
 import PageView from './PageView.jsx'
+import WarpText from './WarpText.jsx'
 import Scaled from './Scaled.jsx'
 
 const TEXT_PRESETS = [
@@ -23,6 +25,16 @@ const newsletterPresets = (t) => [
   { label: 'Pull quote', sample: '“Best day ever!”', preset: { text: '“Best day ever!”', fontFamily: 'Playfair Display', fontSize: 26, color: t.accent, italic: true, w: 340, h: 80 } },
   { label: 'Sign-off', sample: 'With love, The Family', preset: { text: 'With love,\nThe Family', fontFamily: 'Dancing Script', fontSize: 30, color: t.accent, w: 340, h: 90 } },
 ]
+
+// Bent words and ribbons, for cards and newsletters alike.
+const BENT_PRESETS = [
+  { label: 'Arc', preset: { text: 'Merry Christmas', fontFamily: 'Mountains of Christmas', fontSize: 54, color: '#b3261e', bold: true, warp: { kind: 'arc', bend: 45, ribbon: 'none' } } },
+  { label: 'Ribbon', preset: { text: 'Season\u2019s Greetings', fontFamily: 'Playfair Display', fontSize: 34, color: '#ffffff', bold: true, warp: { kind: 'straight', bend: 0, ribbon: 'folded', ribbonColor: '#b3261e' } } },
+  { label: 'Curved ribbon', preset: { text: 'Happy Holidays', fontFamily: 'Cinzel', fontSize: 34, color: '#ffffff', bold: true, warp: { kind: 'arch', bend: 35, ribbon: 'folded', ribbonColor: '#1f5c3a' } } },
+  { label: 'Wave', preset: { text: 'Let it snow!', fontFamily: 'Mountains of Christmas', fontSize: 54, color: '#2f6fdf', bold: true, warp: { kind: 'wave', bend: 45, ribbon: 'none' } } },
+  { label: 'Bulge', preset: { text: 'HO HO HO', fontFamily: 'Oswald', fontSize: 56, color: '#b3261e', bold: true, warp: { kind: 'bulge', bend: 65, ribbon: 'none' } } },
+  { label: 'Circle', preset: { text: 'Peace \u2022 Love \u2022 Joy \u2022 Family \u2022', fontFamily: 'Lato', fontSize: 30, color: '#1f5c3a', bold: true, warp: { kind: 'circle', bend: 95, ribbon: 'none' } } },
+].map((p) => ({ ...p, sample: textEl(p.preset) }))
 
 const SHAPES = [
   { id: 'line', label: 'Line', preset: { shape: 'rect', w: 400, h: 3 } },
@@ -106,6 +118,21 @@ export default function LeftPanel({ photos, onAdd3D, onImport, onUsePhoto, onAdd
                 <small>{t.label}</small>
               </button>
             ))}
+          </>
+        )}
+
+        {tab === 'text' && (
+          <>
+            <h4>Bent words and ribbons</h4>
+            <p className="hint">Add one, then change its shape on the right. Any text can be bent: select it and choose a shape.</p>
+            <div className="bent-grid">
+              {BENT_PRESETS.map((p) => (
+                <button key={p.label} className="sticker-btn" onClick={() => onAddText(p.preset)} title={`Add ${p.label.toLowerCase()} text`}>
+                  <span className="bent-preview"><WarpText el={p.sample} fit="xMidYMid meet" /></span>
+                  <small>{p.label}</small>
+                </button>
+              ))}
+            </div>
           </>
         )}
 

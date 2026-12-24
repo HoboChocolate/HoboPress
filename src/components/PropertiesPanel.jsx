@@ -1,50 +1,8 @@
-import { FONTS } from '../model.js'
 import { STICKERS } from '../stickers.jsx'
+import ColorField, { UsedColors } from './ColorField.jsx'
+import Slider from './Slider.jsx'
+import TextControls from './TextControls.jsx'
 import { PATTERNS } from './PageView.jsx'
-
-const SWATCHES = ['#b3261e', '#1f5c3a', '#f2c14e', '#1d2b4f', '#fff8ef', '#ffffff', '#222222', '#8b5e3c', '#c0c7d1', '#d98fa0']
-
-// Colour picker + quick swatches. Records one undo step per interaction.
-function ColorField({ label, value, onChange, onCheckpoint }) {
-  return (
-    <div className="field">
-      <label>{label}</label>
-      <div className="color-row">
-        <input
-          type="color"
-          value={value}
-          onFocus={onCheckpoint}
-          onChange={(e) => onChange(e.target.value, false)}
-        />
-        <div className="swatches">
-          {SWATCHES.map((c) => (
-            <button key={c} className={`swatch ${c === value ? 'on' : ''}`} style={{ background: c }} onClick={() => onChange(c, true)} title={c} />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Slider({ label, value, min, max, step = 1, onChange, onCheckpoint, suffix = '' }) {
-  return (
-    <div className="field">
-      <label>
-        {label} <span className="val">{Math.round(value * 100) / 100}{suffix}</span>
-      </label>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onPointerDown={onCheckpoint}
-        onKeyDown={onCheckpoint}
-        onChange={(e) => onChange(Number(e.target.value), false)}
-      />
-    </div>
-  )
-}
 
 const ROLES = [
   ['', 'Ordinary text'],
@@ -54,7 +12,7 @@ const ROLES = [
   ['caption', 'Photo caption'],
 ]
 
-export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEdit3D, onEditText, onFitText, ai, pageTools }) {
+function Panel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelete, onDuplicate, onArrange, onReplacePhoto, onEdit3D, onEditText, onFitText, words, ai, pageTools }) {
   if (!selected) {
     const bg = page.background
     const setBg = (patch, record = true) => onChangePage({ background: { ...bg, ...patch } }, record)
@@ -105,48 +63,16 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
   const title = { text: 'Text', image: 'Photo', sticker: 'Sticker', shape: 'Shape' }[el.type]
 
   return (
-    <aside className="right-panel">
+    <aside
+      className="right-panel"
+      // Pressing a button here must not take the selection away from the words.
+      onMouseDown={(e) => words?.typing && e.target.closest('button') && e.preventDefault()}
+    >
       <h3>{title}</h3>
 
       {el.type === 'text' && (
         <>
-          <button className="btn block" onClick={onEditText}>✎ Edit words</button>
-          <div className="field">
-            <label>Font</label>
-            <select value={el.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })} style={{ fontFamily: `'${el.fontFamily}'` }}>
-              {FONTS.map((f) => (
-                <option key={f.id} value={f.id} style={{ fontFamily: `'${f.id}'` }}>{f.label}</option>
-              ))}
-            </select>
-          </div>
-          <Slider label="Size" value={el.fontSize} min={8} max={140} onChange={(v, r) => set({ fontSize: v }, r)} onCheckpoint={onCheckpoint} />
-          <div className="field">
-            <label>Style</label>
-            <div className="btn-group">
-              <button className={`btn small ${el.bold ? 'on' : ''}`} onClick={() => set({ bold: !el.bold })}><b>B</b></button>
-              <button className={`btn small ${el.italic ? 'on' : ''}`} onClick={() => set({ italic: !el.italic })}><i>I</i></button>
-              <button className={`btn small ${el.shadow ? 'on' : ''}`} onClick={() => set({ shadow: !el.shadow })} title="Soft shadow">S</button>
-              <span className="gap" />
-              {['left', 'center', 'right'].map((a) => (
-                <button key={a} className={`btn small ${el.align === a ? 'on' : ''}`} onClick={() => set({ align: a })} title={`Align ${a}`}>
-                  {a === 'left' ? '⇤' : a === 'center' ? '↔' : '⇥'}
-                </button>
-              ))}
-            </div>
-          </div>
-          <ColorField label="Color" value={el.color} onChange={(c, r) => set({ color: c }, r)} onCheckpoint={onCheckpoint} />
-          <Slider label="Line spacing" value={el.lineHeight} min={0.8} max={2.4} step={0.05} onChange={(v, r) => set({ lineHeight: v }, r)} onCheckpoint={onCheckpoint} />
-          <div className="field">
-            <label>Columns</label>
-            <div className="btn-group">
-              {[1, 2, 3].map((n) => (
-                <button key={n} className={`btn small ${(el.columns || 1) === n ? 'on' : ''}`} onClick={() => set({ columns: n })}>
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button className="btn block" onClick={onFitText} title="Make the box just tall enough for its words">↕ Fit box to the words</button>
+          <TextControls el={el} words={words} onCheckpoint={onCheckpoint} onEditText={onEditText} onFitText={onFitText} />
           <div className="field">
             <label>This text is a</label>
             <select value={el.role || ''} onChange={(e) => set({ role: e.target.value, ...(e.target.value === 'article' && el.notes === undefined ? { notes: '' } : {}) })}>
@@ -249,5 +175,13 @@ export default function PropertiesPanel({ page, selected, onChangeEl, onCheckpoi
         <button className="btn block danger" onClick={onDelete}>🗑 Delete</button>
       </div>
     </aside>
+  )
+}
+
+export default function PropertiesPanel({ usedColors, ...props }) {
+  return (
+    <UsedColors.Provider value={usedColors}>
+      <Panel {...props} />
+    </UsedColors.Provider>
   )
 }

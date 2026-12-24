@@ -4,6 +4,8 @@ import PageView from './PageView.jsx'
 import Scaled from './Scaled.jsx'
 import { FORMATS, PAPERS, inch } from '../model.js'
 import { printPaper, savePdf } from '../storage.js'
+import { isWarped } from '../warp.js'
+import { loadWarp } from '../warpStore.js'
 
 const LETTER_L = { w: inch(11), h: inch(8.5) }
 const LETTER_P = { w: inch(8.5), h: inch(11) }
@@ -106,6 +108,7 @@ export default function PrintPreview({ project, onClose, notify }) {
     setBusy(true)
     try {
       await document.fonts.ready
+      if (project.pages.some((p) => p.elements.some(isWarped))) await loadWarp()
       const res = await fn()
       if (okMsg && res) notify(okMsg(res))
     } catch (err) {

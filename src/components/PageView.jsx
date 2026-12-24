@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { StickerSvg } from '../stickers.jsx'
+import RichTextEditor from './RichTextEditor.jsx'
+import WarpText from './WarpText.jsx'
+import { boxCss, fullRuns, needsPieces, runCss } from '../richText.js'
+import { isLight } from '../colors.js'
+import { isWarped } from '../warp.js'
+import { warpShape } from '../warpStore.js'
 
 const svgUri = (svg) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
 
@@ -51,7 +57,22 @@ export function backgroundStyle(bg) {
   return base
 }
 
-function ElementBody({ el, mode, editing, onTextInput, textScale }) {
+// The words of a text box, piece by piece when parts of it look different.
+function Words({ el, scale = 1 }) {
+  if (!needsPieces(el)) return el.text
+  return fullRuns(el).map((r, i) => <span key={i} style={runCss(r, scale)}>{r.text}</span>)
+}
+
+// Bent words are typed flat, at the size they have on the page, on a backing
+// that makes them easy to read. They bend again when typing is done.
+function EditingText({ el, control, onChange, onSelect, onDone }) {
+  const bent = isWarped(el)
+  const shape = bent ? warpShape(el) : null
+  const scale = shape ? Math.max(0.2, el.h / shape.box.h) : 1
+  return <RichTextEditor el={el} control={control} onChange={onChange} onSelect={onSelect} onDone={onDone} bent={bent ? (isLight(el.color) ? 'on-dark' : 'on-light') : ''} bentScale={scale} />
+}
+
+function ElementBody({ el, mode, editing, text, textScale }) {
   switch (el.type) {
     case 'image': {
       const frame = {
@@ -95,68 +116,11 @@ function ElementBody({ el, mode, editing, onTextInput, textScale }) {
       )
     }
     case 'text': {
-      const style = {
-        width: '100%',
-        height: '100%',
-        fontFamily: `'${el.fontFamily}', serif`,
-        fontSize: el.fontSize,
-        color: el.color,
-        textAlign: el.align,
-        fontWeight: el.bold ? 700 : 400,
-        fontStyle: el.italic ? 'italic' : 'normal',
-        lineHeight: el.lineHeight,
-        whiteSpace: 'pre-wrap',
-        overflowWrap: 'break-word',
-        textShadow: el.shadow ? '0 2px 6px rgba(0,0,0,.35)' : 'none',
-        outline: 'none',
-        cursor: editing ? 'text' : 'inherit',
-      }
-      if (el.columns > 1) {
-        Object.assign(style, { columnCount: el.columns, columnGap: Math.round(el.fontSize * 1.6), columnFill: 'balance', overflow: 'hidden' })
-      }
-      if (editing) {
-        return (
-          <div
-            className="text-editing"
-            style={style}
-            contentEditable
-            suppressContentEditableWarning
-            ref={(n) => {
-              if (n && !n.dataset.init) {
-                n.dataset.init = '1'
-                n.innerText = el.text
-                n.focus()
-                const r = document.createRange()
-                r.selectNodeContents(n)
-                const s = window.getSelection()
-                s.removeAllRanges()
-                s.addRange(r)
-              }
-            }}
-            onInput={(e) => onTextInput?.(e.currentTarget.innerText.replace(/\n$/, ''), false)}
-            onBlur={(e) => onTextInput?.(e.currentTarget.innerText.replace(/\n$/, ''), true)}
-            onPointerDown={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              e.stopPropagation()
-              if (e.key === 'Escape') e.currentTarget.blur()
-            }}
-          />
-        )
-      }
-      if (mode === 'edit') return <TextBody style={style} text={el.text} />
-      if (textScale > 1) {
-        // Drawn large, then shrunk back to the same size and place.
-        Object.assign(style, {
-          width: `${textScale * 100}%`,
-          height: `${textScale * 100}%`,
-          fontSize: el.fontSize * textScale,
-          transform: `scale(${1 / textScale})`,
-          transformOrigin: '0 0',
-        })
-        if (style.columnGap) style.columnGap *= textScale
-        if (el.shadow) style.textShadow = `0 ${2 * textScale}px ${6 * textScale}px rgba(0,0,0,.35)`
-      }
-      return <div style={style}>{el.text}</div>
+      if (editing) return <EditingText el={el} {...text} />
+      if (isWarped(el)) return <WarpText el={el} />
+      const style = boxCss(el, textScale)
+      if (mode === 'edit') return <TextBody style={style} el={el} />
+      return <div style={style}><Words el={el} scale={textScale} /></div>
     }
     case 'sticker':
       return <StickerSvg kind={el.kind} color={el.color} style={{ opacity: el.opacity ?? 1 }} />
@@ -180,7 +144,7 @@ function ElementBody({ el, mode, editing, onTextInput, textScale }) {
 }
 
 // Text on the editing canvas: shows a warning tab when the words don't fit.
-function TextBody({ style, text }) {
+function TextBody({ style, el }) {
   const ref = useRef(null)
   const [over, setOver] = useState(false)
   useLayoutEffect(() => {
@@ -192,7 +156,7 @@ function TextBody({ style, text }) {
   })
   return (
     <>
-      <div ref={ref} className="text-body" style={style}>{text}</div>
+      <div ref={ref} className="text-body" style={style}><Words el={el} /></div>
       {over && <div className="overflow-flag" title="There are more words than fit in this box. Make the box bigger or the text smaller.">More text ▾</div>}
     </>
   )
@@ -201,9 +165,10 @@ function TextBody({ style, text }) {
 /**
  * Renders one page at real size (96 px per inch).
  * mode: 'edit' | 'thumb' | 'print'
+ * text: what the box being typed in needs, { control, onChange, onSelect, onDone }
  * textScale: lay text out this many times larger, then shrink it back (web pages)
  */
-export default function PageView({ page, size, mode = 'thumb', margin, editingId, onElementPointerDown, onElementDoubleClick, onTextInput, textScale = 1, children }) {
+export default function PageView({ page, size, mode = 'thumb', margin, editingId, onElementPointerDown, onElementDoubleClick, text, textScale = 1, children }) {
   return (
     <div
       className={`page page-${mode}`}
@@ -231,7 +196,7 @@ export default function PageView({ page, size, mode = 'thumb', margin, editingId
             mode={mode}
             editing={editingId === el.id}
             textScale={textScale}
-            onTextInput={onTextInput ? (t, done) => onTextInput(el.id, t, done) : undefined}
+            text={text}
           />
         </div>
       ))}
