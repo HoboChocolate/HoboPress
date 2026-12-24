@@ -89,23 +89,3 @@ export async function printPaper() {
   }
   return d.printPaper()
 }
-
-const AUTOSAVE_KEY = 'hobopress:autosave'
-export function autosave(project) {
-  try {
-    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ at: Date.now(), project }))
-  } catch {
-    // Storage full (lots of photos). Autosave is a convenience, so skip quietly.
-  }
-}
-export function loadAutosave() {
-  try {
-    const raw = localStorage.getItem(AUTOSAVE_KEY)
-    if (!raw) return null
-    const { at, project } = JSON.parse(raw)
-    return { at, project: validateProject(project) }
-  } catch {
-    return null
-  }
-}
-export const clearAutosave = () => localStorage.removeItem(AUTOSAVE_KEY)
