@@ -108,6 +108,9 @@ h1, h2, h3, h4 { font-family: 'Playfair Display', serif; margin: 0; }
 .sticker-btn { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px 6px; cursor: grab; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .sticker-btn:hover { border-color: var(--red); }
 .sticker-preview { width: 48px; height: 48px; padding: 4px; border-radius: 8px; }
+.sticker-find { display: grid; gap: 6px; position: sticky; top: -14px; z-index: 1; background: var(--panel, #fff); padding: 8px 0; }
+.sticker-find input, .sticker-find select { font: inherit; font-size: 13px; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: #fff; }
+.sticker-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); }
 .sticker-btn small { font-size: 11px; color: var(--muted); }
 
 /* ---------- canvas ---------- */

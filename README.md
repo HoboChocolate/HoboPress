@@ -23,8 +23,10 @@ same app can later run on a website.
   slider for how much, and three kinds of ribbon to put behind the words.
 - **Colors**: 50 ready-made colors, the ones you already used, a full color
   picker, color codes, and copying a color from anywhere on the screen.
-- **Stickers**: snowflakes, stars, trees, ornaments, gifts, holly, a snowman
-  and more, in any color.
+- **Stickers**: more than 200, in groups with a search box. Faces, people,
+  animals, food, things, silly stuff (yes, turds), birthdays, and holidays all
+  through the year. You can change the main color of each one. They are all
+  original drawings made for HoboPress, in `src/stickers/`.
 - **Backgrounds**: any color with snowfall, polka dot, stripe, plaid or star
   patterns.
 - Move, resize and rotate anything, with snapping to the center and edges.

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { STICKERS, StickerSvg } from '../stickers.jsx'
+import { STICKER_GROUPS, StickerSvg, findStickers } from '../stickers.jsx'
 import { PAGE_LAYOUTS, layoutPage } from '../newsletterTemplates.js'
 import { textEl } from '../model.js'
 import PageView from './PageView.jsx'
@@ -46,6 +46,9 @@ const SHAPES = [
 
 export default function LeftPanel({ photos, onAdd3D, onImport, onUsePhoto, onAddText, onAddArticle, onAddShape, onAddSticker, onAddFrame, kind = 'card', theme, pageSize, onAddPage }) {
   const [tab, setTab] = useState('photos')
+  const [stickerSearch, setStickerSearch] = useState('')
+  const [stickerGroup, setStickerGroup] = useState('')
+  const stickerHits = useMemo(() => findStickers(stickerSearch, stickerGroup), [stickerSearch, stickerGroup])
   const isNews = kind === 'newsletter'
   const presets = isNews ? newsletterPresets(theme) : TEXT_PRESETS
   const canAddPages = !!onAddPage
@@ -166,23 +169,47 @@ export default function LeftPanel({ photos, onAdd3D, onImport, onUsePhoto, onAdd
             </div>
             <h4>Stickers</h4>
             <p className="hint">Click to add, or drag onto the {kind}. You can change colors after.</p>
-            <div className="sticker-grid">
-              {Object.entries(STICKERS).map(([kind, s]) => (
-                <button
-                  key={kind}
-                  className="sticker-btn"
-                  title={s.label}
-                  draggable
-                  onDragStart={(e) => e.dataTransfer.setData('application/x-hobo-sticker', kind)}
-                  onClick={() => onAddSticker(kind)}
-                >
-                  <div className="sticker-preview" style={{ background: s.color === '#ffffff' ? '#1d2b4f' : 'transparent' }}>
-                    <StickerSvg kind={kind} />
-                  </div>
-                  <small>{s.label}</small>
-                </button>
-              ))}
+            <div className="sticker-find">
+              <input
+                type="search"
+                placeholder="Search: cat, birthday, turd…"
+                aria-label="Search stickers"
+                value={stickerSearch}
+                onChange={(e) => setStickerSearch(e.target.value)}
+              />
+              <select aria-label="Kind of sticker" value={stickerGroup} onChange={(e) => setStickerGroup(e.target.value)}>
+                <option value="">All stickers</option>
+                {STICKER_GROUPS.map((g) => <option key={g.label}>{g.label}</option>)}
+              </select>
             </div>
+            {!stickerHits.length && (
+              <p className="hint">
+                No stickers match that.{' '}
+                <button className="btn small" onClick={() => { setStickerSearch(''); setStickerGroup('') }}>Show all</button>
+              </p>
+            )}
+            {stickerHits.map((g) => (
+              <section key={g.label}>
+                <h5 className="sticker-group">{g.label}</h5>
+                <div className="sticker-grid">
+                  {g.stickers.map(([kind, s]) => (
+                    <button
+                      key={kind}
+                      className="sticker-btn"
+                      title={s.label}
+                      draggable
+                      onDragStart={(e) => e.dataTransfer.setData('application/x-hobo-sticker', kind)}
+                      onClick={() => onAddSticker(kind)}
+                    >
+                      <div className="sticker-preview" style={{ background: s.color === '#ffffff' ? '#1d2b4f' : 'transparent' }}>
+                        <StickerSvg kind={kind} />
+                      </div>
+                      <small>{s.label}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
           </>
         )}
       </div>
