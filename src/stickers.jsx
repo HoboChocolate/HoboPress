@@ -1,5 +1,14 @@
-// Simple holiday stickers drawn as SVG (original artwork for HoboPress).
+// Stickers drawn as SVG (original artwork for HoboPress).
 // Each draws in a 100 x 100 box; `c` is the main colour the user picks.
+// The names (snowflake, turd...) are saved in people's projects, so don't rename them.
+import { ANIMALS } from './stickers/animals.jsx'
+import { FACES, PEOPLE } from './stickers/faces.jsx'
+import {
+  BIRTHDAY, CHRISTMAS, DEADDAY, DIWALI, EASTER, EID, HALLOWEEN, JEWISH, JUNETEENTH, KWANZAA, LUNAR,
+  NEWYEAR, PARENTS, PATRICK, PATRIOTIC, THANKSGIVING, VALENTINE,
+} from './stickers/holidays.jsx'
+import { FOOD, NATURE, THINGS } from './stickers/objects.jsx'
+import { SILLY } from './stickers/silly.jsx'
 
 const snowflakeArm = (angle) => (
   <g key={angle} transform={`rotate(${angle} 50 50)`}>
@@ -11,7 +20,7 @@ const snowflakeArm = (angle) => (
   </g>
 )
 
-export const STICKERS = {
+const CLASSICS = {
   snowflake: {
     label: 'Snowflake',
     color: '#ffffff',
@@ -200,6 +209,54 @@ export const STICKERS = {
       </g>
     ),
   },
+}
+
+const classics = (...kinds) => Object.fromEntries(kinds.map((k) => [k, CLASSICS[k]]))
+
+// The order here is the order in the Stickers tab. A few favorites come first,
+// then the holidays, roughly in the order they fall in the year.
+export const STICKER_GROUPS = [
+  ['Stars, hearts and nature', { ...classics('star', 'sparkle', 'heart', 'sun', 'flower'), ...NATURE }],
+  ['Silly stuff', SILLY],
+  ['Faces', FACES],
+  ['People', PEOPLE],
+  ['Animals', { ...classics('paw'), ...ANIMALS }],
+  ['Food', FOOD],
+  ['Things', { ...classics('house'), ...THINGS }],
+  ['Birthdays', BIRTHDAY],
+  ['New Year', NEWYEAR],
+  ['Lunar New Year', LUNAR],
+  ['Valentine’s and weddings', VALENTINE],
+  ['St. Patrick’s Day', PATRICK],
+  ['Ramadan and Eid', EID],
+  ['Easter', EASTER],
+  ['Mother’s and Father’s Day', PARENTS],
+  ['Juneteenth', JUNETEENTH],
+  ['Patriotic days', PATRIOTIC],
+  ['Halloween', HALLOWEEN],
+  ['Diwali', DIWALI],
+  ['Day of the Dead and fiestas', DEADDAY],
+  ['Thanksgiving', THANKSGIVING],
+  ['Hanukkah and Jewish holidays', JEWISH],
+  ['Christmas and winter', { ...classics('tree', 'ornament', 'gift', 'candycane', 'holly', 'wreath', 'bell', 'snowman', 'snowflake'), ...CHRISTMAS }],
+  ['Kwanzaa', KWANZAA],
+].map(([label, stickers]) => ({ label, stickers }))
+
+export const STICKERS = Object.assign({}, ...STICKER_GROUPS.map((g) => g.stickers))
+
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f’'.]/g, '').toLowerCase()
+
+/** The groups with only the stickers that match every word typed. "cats" also finds "cat". */
+export function findStickers(query, group = '') {
+  const words = plain(query).split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w))
+  return STICKER_GROUPS.flatMap((g) => {
+    if (group && g.label !== group) return []
+    const hits = Object.entries(g.stickers).filter(([, s]) => {
+      const text = plain(`${s.label} ${s.words || ''} ${g.label}`)
+      return words.every((w) => text.split(/[\s-]+/).some((t) => t.startsWith(w)))
+    })
+    return hits.length ? [{ label: g.label, stickers: hits }] : []
+  })
 }
 
 export function StickerSvg({ kind, color, style }) {

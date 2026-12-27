@@ -1,4 +1,4 @@
-import { STICKERS } from '../stickers.jsx'
+import { STICKERS, STICKER_GROUPS } from '../stickers.jsx'
 import ColorField, { UsedColors } from './ColorField.jsx'
 import Slider from './Slider.jsx'
 import TextControls from './TextControls.jsx'
@@ -123,9 +123,15 @@ function Panel({ page, selected, onChangeEl, onCheckpoint, onChangePage, onDelet
         <>
           <div className="field">
             <label>Sticker</label>
-            <select value={el.kind} onChange={(e) => set({ kind: e.target.value })}>
-              {Object.entries(STICKERS).map(([k, s]) => (
-                <option key={k} value={k}>{s.label}</option>
+            <select value={el.kind} onChange={(e) => {
+                const kind = e.target.value
+                // Keep a color the person picked, but not the last sticker's usual one.
+                set(el.color === STICKERS[el.kind]?.color ? { kind, color: STICKERS[kind].color } : { kind })
+              }}>
+              {STICKER_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {Object.entries(g.stickers).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+                </optgroup>
               ))}
             </select>
           </div>
